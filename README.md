@@ -7,6 +7,8 @@ Modal widgets over a base layer you draw, one diffed write per key, no view tree
 Status: the core (cells and grid, key parser, terminal, screen with the diffed render) and the widgets (menus, line to type, questions, pages of text, colour / character pickers, file chooser, theme, settings file) are ported: steps 1 to 3 of `PLAN.md`.  The move of mkdraw8, then forms, are next.  Version in `src/TuiVer.pas`.
 See `PLAN.md` for the decisions and the roadmap and `HANDOFF.md` for where the code comes from (the `MKU8*` units in mk-fpc).
 
+**Using it: [docs/GUIDE.md](docs/GUIDE.md)** (a menu driven program in a few minutes, then the reference for every widget).
+
 ## Layout
 
     src/        the units (Tui*), Tui.Def = compiler settings (objfpc, {$H+})
