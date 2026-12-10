@@ -246,6 +246,11 @@ begin
   Check('TakeFrom: the same size, cells and marks (and then independent of the original)', (G2.W = 10) and (G2.H = 4) and GridEq(G, G2) and (Ch(G2, 5, 0) = 'c' + TuiEncode($301)));
   G.Put(1, 0, Ord('Q'), 0, 0, 0);
   Check('... a change in the original does not reach the copy', Ch(G2, 1, 0) = 'a');
+  G.UserFlags := 5;
+  G2.TakeFrom(G);
+  Check('UserFlags: copied by TakeFrom', G2.UserFlags = 5);
+  G2.Clear;
+  Check('UserFlags: Clear leaves them, a new grid has 0', (G2.UserFlags = 5) and (TTuiGrid.Create(2, 2).UserFlags = 0));
   G.Free; G2.Free;
 
   { ---- the renderer, with the load as the model of a terminal }

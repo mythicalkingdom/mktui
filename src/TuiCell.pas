@@ -42,6 +42,7 @@ Type
 
   TTuiGrid = Class
     W, H: Integer;
+    UserFlags: LongWord;                {for the program (a file format's flag, say): copied by TakeFrom, left alone by Clear; 0 at first}
     Cells: Array Of TTuiCell;
     Marks: Array Of String;             {UTF-8 of the combining characters of a cell (the same text is stored once)}
     Constructor Create(AW, AH: Integer);
@@ -341,6 +342,7 @@ Constructor TTuiGrid.Create(AW, AH: Integer);
   Inherited Create;
   W := AW;
   H := AH;
+  UserFlags := 0;
   SetLength(Cells, W * H);
   Clear;
   End;
@@ -558,6 +560,7 @@ Procedure TTuiGrid.TakeFrom(Src: TTuiGrid);
   Begin
   W := Src.W;
   H := Src.H;
+  UserFlags := Src.UserFlags;
   SetLength(Cells, Length(Src.Cells));
   If Length(Src.Cells) > 0 Then
     Move(Src.Cells[0], Cells[0], Length(Src.Cells) * SizeOf(TTuiCell));
