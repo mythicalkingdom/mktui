@@ -1,0 +1,10 @@
+{ SPDX-License-Identifier: GPL-3.0-or-later }
+{ Tui.Def - common compiler settings for the mktui units (Free Pascal).  Included by every unit and program with the include directive. }
+{ Unlike mkrtl's MKB.Def (Turbo Pascal dialect) mktui is objfpc with long strings. }
+
+{$MODE OBJFPC}
+{$H+}               { AnsiString (UTF-8 text) }
+{$I-}               { no automatic I/O error halts }
+{$R-}               { no range checking }
+{$Q-}               { no overflow checking }
+{$GOTO OFF}
