@@ -4,7 +4,7 @@ A simple, fast, cross-platform text user interface for Free Pascal: UTF-8, 24 bi
 Linux first, Windows and arm64 as well.  Written for `mkdraw8`, built for any program that needs a text mode UI.
 Modal widgets over a base layer you draw, one diffed write per key, no view tree; a small form layer for dialogs.
 
-Status: the core (cells and grid, key parser, terminal, screen with the diffed render) and the widgets (menus, line to type, questions, pages of text, colour / character pickers, file chooser, theme, settings file) are ported: steps 1 to 3 of `PLAN.md`.  The move of mkdraw8, then forms, are next.  Version in `src/TuiVer.pas`.
+Status: the core (cells and grid, key parser, terminal, screen with the diffed render), the widgets (menus, line to type, questions, pages of text, colour / character pickers, file chooser, theme, settings file), forms (`TuiForm`) and a menu bar (`TuiMenuBar`) are in; mkdraw8 (mk-fpc) uses it: steps 1 to 5 of `PLAN.md` (a list widget for the forms programs is next).  Version in `src/TuiVer.pas`.
 See `PLAN.md` for the decisions and the roadmap and `HANDOFF.md` for where the code comes from (the `MKU8*` units in mk-fpc).
 
 **Using it: [docs/GUIDE.md](docs/GUIDE.md)** (a menu driven program in a few minutes, then the reference for every widget).

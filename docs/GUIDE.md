@@ -3,12 +3,12 @@
 mktui is a small text user interface library for Free Pascal: UTF-8, 24 bit colour (it falls back to 256 or 16), keyboard and mouse, windows that
 resize with the terminal. It runs on Linux first; Windows and arm64 build, see [Platforms](#12-platforms-and-what-is-tested).
 
-This guide has two halves. **Parts 1 to 3** get a menu driven program running in a few minutes. **Parts 4 to 12** are the reference: every widget,
+This guide has two halves. **Parts 1 to 3** get a menu driven program running in a few minutes. **Parts 4 to 13** are the reference: every widget,
 every argument, the theme, the settings file, drawing your own screen, testing.
 
-> **What is not here yet.** There is no form *widget* (a window with several fields on it), and no menu *bar*. They are on the roadmap (`PLAN.md`,
-> step 5). Until then a form is a menu that shows the values, and Enter on a line edits that value ([Part 5](#5-forms)); it is how
-> `examples/tuiapp.pas` does it and it is good enough for a settings screen.
+> **What is here, and what is not.** Forms (`TTuiForm`, [Part 5](#5-forms)) and menu bars (`TTuiMenuBar`, [Part 6](#tuimenubar)) are in. Not yet: a
+> scrolling table of records (a list you pick a row from, with columns), which is the next piece on the roadmap (`PLAN.md`). A `Menu` over a list of
+> strings does the simple cases meanwhile.
 
 Contents: [1 Set up](#1-set-up) · [2 The smallest program](#2-the-smallest-program) · [3 A fuller program](#3-a-fuller-program) · [4 How it fits together](#4-how-it-fits-together) ·
 [5 Forms](#5-forms) · [6 Widget reference](#6-widget-reference) · [7 Keys and mouse](#7-keys-and-the-mouse) · [8 Drawing your own screen](#8-drawing-your-own-screen) ·
@@ -123,7 +123,7 @@ Type
 * `Ui := TTuiUi.Create(S, @DrawBase)`: the second argument is the **base layer**. Before a widget draws itself it calls `DrawBase`, so the
   title bar and the hint line stay visible behind menus and dialogs, and come back when a widget closes.
 * The main menu is a loop: `Sel := Ui.Menu('Main menu', [...], Sel)`. Passing the last choice back in keeps the highlight where it was.
-* `SettingsForm` is a menu whose items show the current values; see [Part 5](#5-forms).
+* `SettingsForm` is a `TTuiForm` (a window of fields: a name, a yes/no, a colour chosen with F2); see [Part 5](#5-forms).
 * `Conf := TTuiConf.Create('tuiapp')` keeps the settings in `~/.config/tuiapp` (`%APPDATA%\tuiapp` on Windows); see [Part 10](#10-settings-files).
 
 Read `tuiapp.pas` top to bottom; it is about 200 lines.
@@ -136,6 +136,9 @@ Read `tuiapp.pas` top to bottom; it is about 200 lines.
 |---|---|---|
 | `TTuiScreen` | `TuiScreen` | the screen: two grids of cells (`Next` is what you draw, `Last` what the terminal shows). `Flush` writes only the difference, as one write. |
 | `TTuiUi` | `TuiUi` | the widgets: `Menu`, `Input`, `Ask`, `YesNo`, `Message`, `ShowText`, `PickColour`, `Wait`, `MenuTwo`, and `GetKey`. |
+| `TTuiForm` | `TuiForm` | a window of labelled fields: text, number, hex, character, yes/no, choice, buttons; checks; hot keys. |
+| `TTuiMenuBar` | `TuiMenuBar` | titles in a row and drop-down menus with hot keys, shortcuts, check marks. |
+| `TTuiEdit` | `TuiEdit` | the line editor inside `Input` and the form's fields (use it for a field of your own). |
 | `Theme` | `TuiTheme` | the colours every widget uses; one global record, restylable by the user. |
 | `TTuiConf` | `TuiConf` | a `key=value` settings file in the right place for the system. |
 | `TuiChooseFile` | `TuiFiles` | a file chooser built on `Menu`. |
@@ -156,49 +159,105 @@ The ideas:
 
 ## 5. Forms
 
-A form here is a menu that shows values. Each line is a field; Enter edits it with the widget that suits it; a last line ends the form.
+A form is a window with labelled fields. You describe the fields, call `Run`, and read the values back. `Run` returns `True` for OK and `False` for
+Cancel; on Cancel every field has the value it had before.
 
 ```pascal
-Procedure TApp.SettingsForm;
-  Var
-    Sel: Integer;
-    Items: Array Of String;
-    Yes: String;
-  Begin
-  Sel := 0;
-  Repeat
-    If Loud Then Yes := 'yes' Else Yes := 'no';
-    Items := ['Name:     ' + Name, 'Loud:     ' + Yes, 'Colour:   ' + TuiColourText(Accent), 'Done'];
-    Sel := Ui.Menu('Settings', Items, Sel);       { rebuilt every time round, so the values show }
-    Case Sel Of
-      0: Ui.Input('Name', Name, 30);              { text }
-      1: Loud := Ui.YesNo('Greet loudly?', Loud); { yes / no }
-      2: Ui.PickColour('Title bar colour', Accent);   { a colour }
-      3, -1: Break;                               { Done, or Esc }
+Uses TuiForm;
+
+Var
+  F: TTuiForm;
+  I: Integer;
+Begin
+  F := TTuiForm.Create('Settings');
+  F.AddString('~N~ame', Name, 30, 'Used in the greeting');      { caption, text, longest, hint }
+  F.AddNumber('~A~ge', Age, 1, 120, 'Years');                    { caption, value, min, max, hint }
+  F.AddYesNo('~L~oud', Loud, 'Space or Y / N');
+  F.AddChoice('~M~ode', ['one', 'two', 'three'], Mode, 0, '');  { names, the chosen value, the value of the first name }
+  If F.Run(Ui) Then
+    Begin
+    Name := F.Fields[0].Text;
+    Age := F.Fields[1].Value;
+    Loud := F.Fields[2].Value <> 0;
+    Mode := F.Fields[3].Value;
     End;
-  Until False;
-  SaveSettings;
-  End;
+  F.Free;
+End;
 ```
 
-Which widget for which field:
+* A caption marks its **hot key** with `~ ~` (`'~N~ame'` shows *Name* with the N underlined; **Alt+N** jumps to that field).
+* `Add...` returns the **index** of the field; keep it, or count (`Fields[0]` is the first one you added).
+* Values live in the field record: **`Text`** for strings and characters, **`Value`** (an `Int64`) for numbers, hex, yes/no (0 or 1) and choices.
+* The user moves with **Tab / Shift-Tab** or **Up / Down**, **Enter** accepts the form (it is the OK button; every field is checked first), **Esc** cancels.
+* A field is **checked when the focus leaves it**, and all of them when the user chooses OK. A bad value keeps the focus in its field and shows the reason in
+  the line above the buttons until the next key. A number out of range, or one that is empty, is refused; your own rule is a `Check` function (below).
 
-| Field | Widget |
+### Field kinds
+
+| Add... | Value | What the user does |
+|---|---|---|
+| `AddLabel(Caption)` | none | nothing: a line of text in the form (a heading, a note) |
+| `AddString(Caption, Text, MaxLen, Hint)` | `Text` | types; `MaxLen` counts characters |
+| `AddNumber(Caption, Value, Min, Max, Hint)` | `Value` | types digits (a minus sign only when `Min < 0`); must be in `Min..Max` |
+| `AddHex(Caption, Value, Digits, Hint)` | `Value` | types hex digits; shown with `Digits` digits |
+| `AddChar(Caption, Text, Hint)` | `Text` | one character; a new one replaces the old |
+| `AddYesNo(Caption, Value, Hint)` | `Value` 0/1 | Space toggles; **Y** / **N** set it; a click toggles |
+| `AddChoice(Caption, Names, Value, First, Hint)` | `Value` | Left / Right, Space, `+` / `-` step through the names (wrapping); `First` is the value of the first name |
+| `AddButton(Caption, Proc, Hint)` | none | Enter, Space, a click or its hot key calls `Proc(Form, Index)`; the form stays open |
+
+### Options of a field
+
+Set them on the record after adding: `F.Fields[I].ReadOnly := True;`
+
+| Field of the record | Meaning |
 |---|---|
-| a line of text | `Input(Title, Text, MaxChars)` |
-| yes / no | `YesNo(Question, Default)` |
-| one of a few things | `Menu` (the items are the choices) or `Ask('Mode?', 'ABC')` |
-| a number | `Input`, then `StrToIntDef`, and ask again if it is out of range (`Ui.Message('Error', ...)`) |
-| a colour | `PickColour` |
-| a file | `TuiChooseFile` |
-| a character | `TuiPickChar` |
-| a long choice list | `Menu` with many items (it scrolls); grouped: `MenuTwo` |
+| `Hint` | the line shown under the fields while the field has the focus |
+| `Width` | columns of the field; 0 = from the kind (the string's length, the number's digits, the longest choice) |
+| `Filter` | the characters that may be typed (UTF-8), e.g. `'0123456789.'`; `''` = any |
+| `Digits` | number: show leading zeros up to this many digits; hex: the digits |
+| `ReadOnly` | no typing. With `OnPick` the field can still be chosen (**F2** or Space); without it **Tab skips it** |
+| `Hidden` | shown as `*****` unless the field has the focus (passwords) |
+| `Disabled` | shown dimmed, Tab skips it |
+| `OnPick` | **F2** (and Space on a read-only field) calls `OnPick(Form, Index)`: open a file chooser, a colour picker, anything; set the field's `Text` / `Value` from it. A hint `(F2 = choose)` shows. The form keeps `Form.Ui` for you to open widgets with |
+| `OnLeave` | called when the focus has left the field and its value was good (fill in a related field, say) |
+| `Check` | `Function(Form, Index): String`: return `''` if the value is good, else the message to show |
 
-Tips:
+The procedures are **methods** (`Procedure Pick(Form: TTuiForm; Index: Integer)` of an object, assigned as `F.Fields[I].OnPick := @Self.Pick;`), so they can reach
+your program's data.
 
-* Pad the labels with spaces so the values line up; `Menu` is as wide as its widest item.
-* Validate after the widget returns. A cancelled widget (`False`, `-1`, `#27`) changes nothing, so do not save on cancel.
-* Keep a `Dirty` flag and ask `YesNo('Save changes?', True)` when the user leaves with Esc, if the form should not save at once.
+```pascal
+Function TApp.CheckName(Form: TTuiForm; Index: Integer): String;
+  Begin
+  If Pos(' ', Form.Fields[Index].Text) > 0 Then CheckName := 'No spaces, please' Else CheckName := '';
+  End;
+...
+F.Fields[0].Check := @CheckName;
+```
+
+### Layout
+
+* **Automatic** (the default): the labels in a column on the left, the fields in a column next to them, one row each. If the screen is not high enough the fields go in
+  two or three columns, and if it is still not, the window scrolls (arrow in the corner; the wheel and PgUp / PgDn move; the window follows the focus).
+* **Placed**: put each field where you want it, for a form that must look a certain way:
+
+  ```pascal
+  F.WinW := 60;                           { the window is this wide }
+  F.Place(0, 1, 2, 1, 14);                { field 0: label at row 1 column 2, the field itself at row 1 column 14 }
+  F.Place(1, 3, 2, 3, 14);
+  ```
+  Rows count from 1 (the first line inside the frame); columns from the frame (0). Every field must be placed. Placed forms do not scroll: a screen smaller
+  than the window shows "Terminal too small".
+* The window's size is **at least 44 columns**, or less if the screen is narrower. A screen too small for the form shows "Terminal too small / needs WxH, Esc".
+
+### The rest
+
+* `F.Focus` is the field that has the focus: set it before `Run` to start elsewhere; after `Run` it is where the user ended.
+* `F.OKCaption` and `F.CancelCaption` rename the buttons (they may have `~ ~` hot keys too).
+* The Hint, Error and Hotkey colours are the theme roles `Hint`, `Error` (white on red) and `Hotkey`; fields use `Field` and `FieldFocus`; a dimmed field `Disabled`.
+* A **button** does not close the form: its procedure runs, may change other fields (`Form.Fields[0].Text := ...`) or open widgets with `Form.Ui`, and the form is drawn again.
+
+Tips: validate with `Check` rather than after `Run` where the user can still fix it; keep captions short (the label column is as wide as the longest);
+write a hint for every field that is not obvious.
 
 ---
 
@@ -321,6 +380,50 @@ Function PickColour(Const Title: String; Var C: TTuiColour): Boolean;
 A 16 x 16 palette (the 256 colour set). `C` is the starting colour and, on Enter, the answer (`True`). Arrow keys move; click picks; **D** is the
 terminal's default colour; **#** types an RGB value as six hex digits (24 bit), Enter accepts it. It needs a window of 38 x 22; a smaller terminal
 shows the "too small" notice.
+
+### `TTuiForm`
+
+A window of fields, described in [Part 5](#5-forms): `Create(Title)`, the `Add...` methods, `Place`, `Run(Ui): Boolean`, `Fields[]`, `Focus`, `WinW`, `OKCaption`, `CancelCaption`.
+
+### `TTuiMenuBar`
+
+<a id="tuimenubar"></a>
+
+A row of titles with drop-down menus. Your program draws the bar as part of its base layer and passes keys to it; the bar returns **what was chosen**, and your program acts.
+
+```pascal
+Bar := TTuiMenuBar.Create;                         { Bar.Row := 0 is the top row }
+M := Bar.AddMenu('~F~ile');                        { a title; ~x~ is its hot key (Alt+x) }
+Bar.AddItem(M, '~O~pen ...', 'Ctrl+O', cmOpen);    { caption, the shortcut text shown at the right, the id you get back }
+Bar.AddSeparator(M);
+Bar.AddItem(M, 'E~x~it', 'Alt+X', cmQuit);
+
+{ in the base layer: }  Bar.Draw(S);
+
+{ in the key loop: }
+M := Bar.Opens(K);                                 { F10, Alt+letter, a click on a title: the menu to open, else -1 }
+If M >= 0 Then
+  Case Bar.Run(Ui, M) Of                           { the id of the item chosen, -1 if closed }
+    cmOpen: ...;
+    cmQuit: Break;
+  End;
+```
+
+| Method | Meaning |
+|---|---|
+| `AddMenu(Caption)` | a title; returns its number |
+| `AddItem(Menu, Caption, Shortcut, Id)` | an item; `Id` is what `Run` returns. The `Shortcut` is only **shown**: handle the key yourself in the loop |
+| `AddSeparator(Menu)` | a line |
+| `SetChecked(Id, On)` | a check mark (a toggle such as "Word wrap") |
+| `SetDisabled(Id, On)` | the item is dimmed and cannot be chosen |
+| `Draw(S, Active)` | the bar into the frame (`Run` does this itself while a menu is open) |
+| `Opens(K)` | which menu the key opens |
+| `Run(Ui, Menu)` | opens the menu over the program; returns the id chosen or -1 |
+| `Last` | the menu that was open last (to reopen where the user left) |
+
+In an open menu: Up / Down (dimmed items and separators are skipped), Home / End, **Left / Right** to the next menu, **Enter** or Space chooses, the underlined **letter** chooses that
+item at once, **Esc** or F10 closes. Mouse: a click on an item chooses, on another title switches, elsewhere closes; the wheel moves.
+A bar wider than the screen is cut; a drop-down taller than the screen scrolls. Run `examples/tuibar.pas` for a bar with a form and a chooser.
 
 ### `GetKey` and `GetKeyTimed`
 
@@ -457,6 +560,7 @@ Widgets take their colours from the global `Theme` (unit `TuiTheme`), so one cha
 | `Hint` | the key help line | black on light grey |
 | `Shadow` | a window shadow (where you draw one) | dark grey on black |
 | `Hotkey` | the letter that selects an item | bold red on light grey |
+| `Error` | a message that a field is wrong | bold white on red |
 
 In code: `Theme.Selected := TuiLook(TuiIndex(0), TuiIndex(14), 0);` (fg, bg, flags). To draw with a role yourself:
 
@@ -542,7 +646,7 @@ Differences to know about:
 ## 13. Cheat sheet
 
 ```pascal
-Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiFiles, TuiConf;
+Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiForm, TuiMenuBar, TuiFiles, TuiConf;
 
 TuiTermSize(Cols, Rows);  TuiTermDepth;  TuiTermUtf8
 S  := TTuiScreen.Create(Cols, Rows, TuiTermDepth);  S.Mouse := True;  S.Open;  ...  S.Close;
@@ -553,6 +657,9 @@ Ui.MenuTwo(Title, [cats], ['g|id|label|keys'], Cat, Sel) -> id | -1
 Ui.Input(Title, Text, MaxChars)          -> Boolean (Text changed on True)
 Ui.Ask(Question, 'YN', 'Y')              -> 'Y' | 'N' | #27
 Ui.YesNo(Question, Default)              -> Boolean (Esc = False)
+F := TTuiForm.Create(Title);  F.AddString(Caption, Text, MaxLen, Hint);  F.AddNumber(..);  F.AddYesNo(..);  F.AddChoice(..);  F.AddButton(..)
+F.Run(Ui) -> Boolean; values in F.Fields[i].Text / .Value;  .ReadOnly .Hidden .Disabled .OnPick .Check
+Bar := TTuiMenuBar.Create;  Bar.AddMenu('~F~ile');  Bar.AddItem(M, 'caption', 'Ctrl+O', Id);  Bar.Draw(S);  Bar.Opens(K) -> menu;  Bar.Run(Ui, M) -> Id
 Ui.Message(Title, 'line' + #10 + 'line');  Ui.ShowText(Title, [lines]);  Ui.Wait('text')
 Ui.PickColour(Title, Colour)             -> Boolean
 TuiChooseFile(Ui, Title, Dir, '.txt,.md', Path)   -> Boolean

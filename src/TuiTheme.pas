@@ -35,13 +35,14 @@ Type
     Hint: TTuiLook;                     {the line of keys under a window, a status line}
     Shadow: TTuiLook;                   {the shadow of a window (used where a program asks for one)}
     Hotkey: TTuiLook;                   {the letter of a menu item or button that selects it}
+    Error: TTuiLook;                    {a message that something is wrong (a field that does not pass its check)}
     End;
 
 Var
   Theme: TTuiTheme;
 
 Const
-  TuiThemeRoles = 'normal frame title selected selectedinactive field fieldfocus disabled hint shadow hotkey';
+  TuiThemeRoles = 'normal frame title selected selectedinactive field fieldfocus disabled hint shadow hotkey error';
 
 Function  TuiLook(Fg, Bg: TTuiColour; Fl: Byte): TTuiLook;
 Procedure TuiThemeDefault;                                                       {Theme becomes the default theme}
@@ -76,6 +77,7 @@ Procedure TuiThemeDefault;
   Theme.Hint := TuiLook(TuiIndex(0), TuiIndex(7), 0);
   Theme.Shadow := TuiLook(TuiIndex(8), TuiIndex(0), 0);
   Theme.Hotkey := TuiLook(TuiIndex(1), TuiIndex(7), cfBold);
+  Theme.Error := TuiLook(TuiIndex(15), TuiIndex(1), cfBold);
   End;
 
 
@@ -95,7 +97,8 @@ Function RoleLook(Const Role: String): PTuiLook;
   Else If R = 'disabled' Then RoleLook := @Theme.Disabled
   Else If R = 'hint' Then RoleLook := @Theme.Hint
   Else If R = 'shadow' Then RoleLook := @Theme.Shadow
-  Else If R = 'hotkey' Then RoleLook := @Theme.Hotkey;
+  Else If R = 'hotkey' Then RoleLook := @Theme.Hotkey
+  Else If R = 'error' Then RoleLook := @Theme.Error;
   End;
 
 

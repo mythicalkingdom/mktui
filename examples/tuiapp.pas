@@ -3,7 +3,7 @@ Program TuiApp;   {mktui: a menu driven program with a settings "form", a file c
 
 {$I Tui.Def}
 
-Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiFiles, TuiConf;
+Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiForm, TuiFiles, TuiConf;
 
 Type
   TApp = Class
@@ -14,11 +14,13 @@ Type
     Loud: Boolean;
     Accent: TTuiColour;
     LastFile: String;
+    Pending: TTuiColour;                             {the colour the settings form is working on}
     Constructor Create(AScreen: TTuiScreen);
     Destructor Destroy; Override;
     Procedure DrawBase;                              {what is behind every widget}
     Procedure LoadSettings;
     Procedure SaveSettings;
+    Procedure PickAccent(Form: TTuiForm; Index: Integer);
     Procedure SettingsForm;
     Procedure PickFile;
     Procedure About;
@@ -83,26 +85,34 @@ Procedure TApp.DrawBase;
   End;
 
 
-{ a form is a menu that shows the values; Enter on a line changes that value }
+{ the colour field: F2 or Space on it opens the colour picker (the form calls this) }
+Procedure TApp.PickAccent(Form: TTuiForm; Index: Integer);
+  Begin
+  If Ui.PickColour('Title bar colour', Pending) Then
+    Form.Fields[Index].Text := TuiColourText(Pending);
+  End;
+
+
 Procedure TApp.SettingsForm;
   Var
-    Sel: Integer;
-    Items: Array Of String;
-    Yes: String;
+    F: TTuiForm;
+    I: Integer;
   Begin
-  Sel := 0;
-  Repeat
-    If Loud Then Yes := 'yes' Else Yes := 'no';
-    Items := ['Name:     ' + Name, 'Loud:     ' + Yes, 'Colour:   ' + TuiColourText(Accent), 'Done'];
-    Sel := Ui.Menu('Settings', Items, Sel);
-    Case Sel Of
-      0: Ui.Input('Name', Name, 30);
-      1: Loud := Ui.YesNo('Greet loudly?', Loud);
-      2: Ui.PickColour('Title bar colour', Accent);
-      3, -1: Break;
+  Pending := Accent;
+  F := TTuiForm.Create('Settings');
+  F.AddString('~N~ame', Name, 30, 'Used in the greeting');
+  F.AddYesNo('~L~oud', Loud, 'Space or Y / N: greet in capitals');
+  I := F.AddString('~C~olour', TuiColourText(Accent), 20, 'The title bar');
+  F.Fields[I].ReadOnly := True;                     {shown, not typed: the picker sets it}
+  F.Fields[I].OnPick := @PickAccent;
+  If F.Run(Ui) Then                                 {OK: the values are in the fields; Esc: they are as they were}
+    Begin
+    Name := F.Fields[0].Text;
+    Loud := F.Fields[1].Value <> 0;
+    Accent := Pending;
+    SaveSettings;
     End;
-  Until False;
-  SaveSettings;
+  F.Free;
   End;
 
 

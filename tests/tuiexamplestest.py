@@ -99,15 +99,16 @@ s.send(ENTER)
 check('app: Greeting', 'Hello, world' in s.screen(), s.screen())
 s.send(ENTER)
 s.send(DOWN + ENTER)                      # Settings
-check('app: the form shows the values', 'Name:     world' in s.screen() and 'Loud:     no' in s.screen(), s.screen())
-s.send(ENTER)                             # Name
-s.send('\x15' + 'Bob' + ENTER)            # Ctrl-U clears the line
-check('app: the name changed', 'Name:     Bob' in s.screen(), s.screen())
-s.send(DOWN + ENTER)                      # Loud
-check('app: the question', 'Greet loudly?' in s.screen(), s.screen())
-s.send('y')
-check('app: Loud is yes', 'Loud:     yes' in s.screen(), s.screen())
-s.send(DOWN + DOWN + ENTER)               # Done
+check('app: the form shows the values', 'Name' in s.screen() and 'world' in s.screen() and 'Loud' in s.screen() and '[ ]' in s.screen() and 'Colour' in s.screen(), s.screen())
+check('app: the hint of the first field', 'Used in the greeting' in s.screen(), s.screen())
+s.send('\x15' + 'Bob')                   # Ctrl-U clears the line, then typing
+check('app: the name is typed in the field', 'Bob' in s.screen() and 'world' not in s.screen(), s.screen())
+s.send('\t' + 'y')                       # Loud: y
+check('app: Loud is checked', '[x]' in s.screen(), s.screen())
+s.send('\t' + '\x1bOQ')                   # F2 on the colour field: the picker
+check('app: F2 opens the colour picker', 'Title bar colour' in s.screen(), s.screen())
+s.send('\x1b')                           # leave the picker
+s.send(ENTER)                             # OK
 check('app: the settings were saved', os.path.isfile(conf) and 'name=Bob' in open(conf).read() and 'loud=1' in open(conf).read(), open(conf).read() if os.path.isfile(conf) else 'no file')
 s.send('\x1b[A' + ENTER)                 # the menu keeps its place: up to Greeting
 check('app: a loud greeting', 'HELLO, BOB!' in s.screen(), s.screen())
@@ -124,11 +125,36 @@ check('app: ends with status 0', s.wait() == 0, s.status)
 
 s = Session('tuiapp', env)
 s.send(DOWN + ENTER)
-check('app: the next run reads the settings', 'Name:     Bob' in s.screen() and 'Loud:     yes' in s.screen(), s.screen())
+check('app: the next run reads the settings', 'Bob' in s.screen() and '[x]' in s.screen(), s.screen())
 s.send(ESC)
 s.send(ESC)
 s.send('y')
 check('app: ends again', s.wait() == 0, s.status)
+
+# ---------------------------------------------------------------- tuibar
+s = Session('tuibar')
+sc = s.screen()
+check('bar: the titles and the main screen', 'File' in s.t.row(0) and 'Options' in s.t.row(0) and 'Help' in s.t.row(0) and 'Title: Untitled' in sc and 'Word wrap is on' in sc, sc)
+s.send('\x1b[21~')                         # F10
+sc = s.screen()
+check('bar: F10 opens File with its items and shortcuts', 'Open ...' in sc and 'Ctrl+O' in sc and 'Exit' in sc and 'Alt+X' in sc, sc)
+s.send(ESC)
+check('bar: Esc closes it', 'Open ...' not in s.screen(), s.screen())
+s.send('\x1bo')                            # Alt+O
+check('bar: Alt+O opens Options (the check mark is there)', 'Settings ...' in s.screen() and '\u2713' in s.screen(), s.screen())
+s.send('s')
+check('bar: S chooses Settings: the form opens', 'Shown on the main screen' in s.screen() and 'Title' in s.screen(), s.screen())
+s.send('\x15' + 'Notes' + ENTER)
+check('bar: the form changed the title', 'Title: Notes' in s.screen(), s.screen())
+s.send('\x1bo' + 'w')
+check('bar: Alt+O W toggles word wrap', 'Word wrap is off' in s.screen(), s.screen())
+s.send('\x1b[<0;18;1M')                    # a click on Help
+check('bar: a click on a title opens that menu', 'About' in s.screen() and 'F1' in s.screen(), s.screen())
+s.send(ENTER)
+check('bar: About', 'a small program made with mktui' in s.screen(), s.screen())
+s.send(ENTER)
+s.send('\x1bx')                            # Alt+X
+check('bar: Alt+X ends the program with status 0', s.wait() == 0, s.status)
 
 print('failures: %d' % fails)
 sys.exit(1 if fails else 0)

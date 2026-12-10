@@ -16,7 +16,7 @@ Unit TuiUi;   {mktui: the small widgets: a line to type, a question, menus, a co
 
 Interface
 
-Uses TuiCell, TuiKeys, TuiScreen, TuiTheme;
+Uses TuiCell, TuiKeys, TuiScreen, TuiTheme, TuiEdit;
 
 Type
   TTuiBaseProc = Procedure Of Object;
@@ -185,65 +185,14 @@ Function Notice(Ui: TTuiUi; NeedW, NeedH: Integer; Var K: TTuiKey; Var Small: Bo
 
 Function TTuiUi.Input(Const Title: String; Var Text: String; MaxChars: Integer): Boolean;
   Var
-    Chars: Array Of LongWord;
-    N, Pos, I, J, Left, W, X, Y, FieldW, CursorW, Used: Integer;
+    E: TTuiEdit;
     K: TTuiKey;
-    R, Shown: String;
+    W, X, Y, FieldW: Integer;
     Small: Boolean;
-
-
-  Function ColsOf(A, B: Integer): Integer;               {the columns of Chars[A .. B - 1]}
-    Var
-      T, Sum: Integer;
-    Begin
-    Sum := 0;
-    For T := A To B - 1 Do
-      Inc(Sum, TuiCharWidth(Chars[T]));
-    ColsOf := Sum;
-    End;
-
-
-  Procedure Ins(U: LongWord);
-    Var
-      T: Integer;
-    Begin
-    If N >= MaxChars Then
-      Exit;
-    SetLength(Chars, N + 1);
-    For T := N DownTo Pos + 1 Do
-      Chars[T] := Chars[T - 1];
-    Chars[Pos] := U;
-    Inc(N);
-    Inc(Pos);
-    End;
-
-
-  Procedure Del(At: Integer);
-    Var
-      T: Integer;
-    Begin
-    If (At < 0) Or (At >= N) Then
-      Exit;
-    For T := At To N - 2 Do
-      Chars[T] := Chars[T + 1];
-    Dec(N);
-    SetLength(Chars, N);
-    End;
-
-
   Begin
   Input := False;
-  N := 0;
-  SetLength(Chars, 0);
-  I := 1;
-  While I <= Length(Text) Do
-    Begin
-    SetLength(Chars, N + 1);
-    Chars[N] := TuiDecode(Text, I);
-    Inc(N);
-    End;
-  Pos := N;
-  Left := 0;
+  E := TTuiEdit.Create(MaxChars);
+  E.SetText(Text);
   While True Do
     Begin
     Draw;
@@ -258,63 +207,25 @@ Function TTuiUi.Input(Const Title: String; Var Text: String; MaxChars: Integer):
     Y := Max(S.Rows Div 2 - 2, 0);
     If Y > S.Rows - 5 Then Y := S.Rows - 5;
     Box(X, Y, W, 5, Title);
-    If Pos < Left Then Left := Pos;
-    While (Left < Pos) And (ColsOf(Left, Pos) + Max(1, ColsOf(Pos, Min(Pos + 1, N))) > FieldW) Do
-      Inc(Left);                                          {the cursor and the character under it show}
-    Shown := '';
-    Used := 0;
-    For J := Left To N - 1 Do
-      Begin
-      If Used + TuiCharWidth(Chars[J]) > FieldW Then
-        Break;
-      Inc(Used, TuiCharWidth(Chars[J]));
-      Shown := Shown + TuiEncode(Chars[J]);
-      End;
-    TuiFillLook(S, X + 2, Y + 2, FieldW, Theme.FieldFocus);
-    TuiPutLook(S, X + 2, Y + 2, Shown, Theme.FieldFocus);
+    E.Draw(S, X + 2, Y + 2, FieldW, Theme.FieldFocus, True);
     TuiPutLook(S, X + 2, Y + 3, TuiTextCut('Enter ok   Esc cancel', FieldW), Theme.Hint);
-    CursorW := ColsOf(Left, Pos);
-    S.SetCursor(X + 2 + CursorW, Y + 2, True);
     S.Flush;
     If Not GetKey(K) Then
       Break;
-    If K.Kind = kkChar Then
-      Begin
-      If K.Mods And (kmCtrl Or kmAlt) = 0 Then
-        Ins(K.Ch)
-      Else If (K.Mods = kmCtrl) And (K.Ch = Ord('u')) Then
-        Begin N := 0; Pos := 0; Left := 0; SetLength(Chars, 0); End;
-      End
-    Else If K.Kind = kkPaste Then
-      Begin
-      J := 1;
-      While J <= Length(K.Text) Do
-        Begin
-        I := Integer(TuiDecode(K.Text, J));
-        If I >= 32 Then
-          Ins(I);
-        End;
-      End
-    Else If K.Kind = kkKey Then
+    If E.Key(K) Then
+      Continue;
+    If K.Kind = kkKey Then
       Case K.Code Of
         kEnter:
           Begin
-          R := '';
-          For J := 0 To N - 1 Do
-            R := R + TuiEncode(Chars[J]);
-          Text := R;
+          Text := E.Text;
           Input := True;
           Break;
           End;
         kEsc: Break;
-        kLeft: If Pos > 0 Then Dec(Pos);
-        kRight: If Pos < N Then Inc(Pos);
-        kHome: Pos := 0;
-        kEnd: Pos := N;
-        kBack: If Pos > 0 Then Begin Del(Pos - 1); Dec(Pos); End;
-        kDel: Del(Pos);
       End;
     End;
+  E.Free;
   S.SetCursor(0, 0, False);
   End;
 

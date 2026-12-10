@@ -20,10 +20,13 @@ LAYERS = {
     'tuiterm': 3,
     'tuiscreen': 4,
     'tuitheme': 5,
-    'tuiui': 6,
-    'tuichars': 7,
-    'tuifiles': 7,
-    'tuiconf': 7,
+    'tuiedit': 6,
+    'tuiui': 7,
+    'tuichars': 8,
+    'tuifiles': 8,
+    'tuiconf': 8,
+    'tuiform': 9,
+    'tuimenubar': 10,
 }
 # units of the Free Pascal run-time library and packages that mktui may use
 FPC = set('''system sysutils classes strutils math types dateutils objpas ctypes baseunix unix unixtype unixutil termio errors dos
