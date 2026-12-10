@@ -94,6 +94,8 @@ mktui can use them directly.  mktui depends on mkrtl, not on mk-fpc.
 
 ## Switching the mk-fpc programs over
 
+(Since 2026-12-10 this is done from the mk-fpc session: see `MKTUI-NOTES.md` there.  What follows is the original plan.)
+
 When mktui is complete the Free Vision programs in mk-fpc (`mkconfig`, `mkmenu`, `mkusered`, `mkdraw`, `mkqwkcfg`, see `MKBBS.md`) can move to it one by one; `mkdraw8` first, since it already uses the same code.
 Plan for it: mk-fpc builds against mktui the way it does against mkrtl (a sibling `../mktui` for development, a git submodule `mktui` pinned for releases, `MKTUI=` to override; `tools/mkrtl.sh` is the
 pattern, extend it or add `tools/mktui.sh`; `-Fu`/`-Fi` paths in `build.sh`, `tools/wincheck.sh`, `tools/cross-arm64.sh`, `tools/winfpc.sh`), and the `MKU8*` units in mk-fpc become thin or disappear.  Do it in
