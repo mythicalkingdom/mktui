@@ -7,7 +7,7 @@ This guide has two halves. **Parts 1 to 3** get a menu driven program running in
 every argument, the theme, the settings file, drawing your own screen, testing.
 
 > **What is here.** Menus and dialogs ([Part 6](#6-widget-reference)), forms (`TTuiForm`, [Part 5](#5-forms)), menu bars (`TTuiMenuBar`), long lists
-> (`TTuiList`: pick, edit, mark) and a DOS attribute picker. Not yet: a table with several columns per row (a list shows one line of text per item).
+> (`TTuiList`: pick, edit, mark, also as a table with columns) and a DOS attribute picker.
 
 Contents: [1 Set up](#1-set-up) · [2 The smallest program](#2-the-smallest-program) · [3 A fuller program](#3-a-fuller-program) · [4 How it fits together](#4-how-it-fits-together) ·
 [5 Forms](#5-forms) · [6 Widget reference](#6-widget-reference) · [7 Keys and mouse](#7-keys-and-the-mouse) · [8 Drawing your own screen](#8-drawing-your-own-screen) ·
@@ -137,7 +137,7 @@ Read `tuiapp.pas` top to bottom; it is about 200 lines.
 | `TTuiUi` | `TuiUi` | the widgets: `Menu`, `Input`, `Ask`, `YesNo`, `Message`, `ShowText`, `PickColour`, `Wait`, `MenuTwo`, and `GetKey`. |
 | `TTuiForm` | `TuiForm` | a window of labelled fields: text, number, hex, character, yes/no, choice, buttons; checks; hot keys. |
 | `TTuiMenuBar` | `TuiMenuBar` | titles in a row and drop-down menus with hot keys, shortcuts, check marks. |
-| `TTuiList` | `TuiList` | a scrolling list of any length: pick one, edit them one after another, mark several. The program supplies the text of item *i* on request. |
+| `TTuiList` | `TuiList` | a scrolling list or table of any length: pick one, edit them one after another, mark several. The program supplies the text of a row or cell on request. |
 | `TuiPickAttr` | `TuiAttr` | the colour picker for a DOS attribute byte (16 x 8). |
 | `TTuiEdit` | `TuiEdit` | the line editor inside `Input` and the form's fields (use it for a field of your own). |
 | `Theme` | `TuiTheme` | the colours every widget uses; one global record, restylable by the user. |
@@ -471,6 +471,7 @@ For more, create a **`TTuiList`** yourself and set its fields before `Run`:
 | `OnActivate` | `lmRun`: Enter or a double click |
 | `OnKey` | `Function(Index: Integer; Const K: TTuiKey): Boolean Of Object`: called for the keys the list does not use (Ins, Del, F-keys). Return `True` when you handled it; the list is drawn again, and **`Count` may have changed** (add or delete a record) |
 | `OnNav` | `Function(Index: Integer; Forward: Boolean): Integer Of Object`: Tab / Shift-Tab: the item to go to |
+| `Columns`, `GetCell`, `KeyCol`, `SortCol`, `SortDesc`, `OnHeader` | a table, see below |
 | `Marked` | `lmMark`: one flag per item |
 
 ```pascal
@@ -481,6 +482,37 @@ L.Footer := 'Enter edit   Ins add   Del delete';
 L.Run(Ui);
 L.Free;
 ```
+
+#### A table: columns
+
+Give the list columns and a `GetCell` instead of `GetText` and it becomes a table with a header row. It works in all three modes.
+
+```pascal
+Function TApp.Cell(Row, Col: Integer): String;       { Function(Row, Col: Integer): String Of Object }
+  Begin
+  Case Col Of
+    0: Cell := Users[Row].Name;
+    1: Cell := IntToStr(Users[Row].Level);
+    2: Cell := Users[Row].LastCall;
+  End;
+  End;
+
+L := TTuiList.Create('Users', lmRun, Length(Users), Nil);
+L.GetCell := @Cell;
+L.AddColumn('Name');                       { caption; the width is that of the widest of the caption and the first 100 rows }
+L.AddColumn('Level', 6, taRight);          { a width of its own, right aligned (taLeft, taRight, taCenter) }
+L.AddColumn('Last call', 0, taCenter);
+L.SortCol := 0;                            { an arrow ▲ (▼ when SortDesc is True) shows in that caption }
+L.OnHeader := @SortBy;                     { a click on a caption: Procedure(Col: Integer) Of Object; sort, set SortCol / SortDesc, the list is drawn again }
+L.OnActivate := @EditUser;
+L.Run(Ui);
+```
+
+* The columns are separated by a line (│), under the captions there is a rule. Cells are cut to their column and padded by **columns** (wide characters count 2).
+* A column's automatic width is measured on the **first hundred rows** (at most 40 columns): give a `Width` where later rows are longer.
+* A table wider than the window scrolls **sideways: Left / Right move 8 columns**. Up / Down, PgUp / PgDn, the wheel, type-ahead (on the column `KeyCol`, 0 by default), the scroll bar,
+  `OnKey`, `OnNav`, `Footer` all work as in a list. In a table of marks `[x]` comes before the first column.
+* Sorting is yours: the table does not reorder anything; it asks for rows and shows what the program gives it. Sort your data in `OnHeader`.
 
 ### `TuiPickAttr` (a DOS colour attribute)
 

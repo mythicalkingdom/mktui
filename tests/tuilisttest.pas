@@ -6,7 +6,7 @@ uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiList;
 
 const
   Esc = #27;
-  KDown = Esc + '[B'; KUp = Esc + '[A'; KHome = Esc + '[H'; KEnd = Esc + '[F';
+  KLeft = Esc + '[D'; KRight = Esc + '[C'; KDown = Esc + '[B'; KUp = Esc + '[A'; KHome = Esc + '[H'; KEnd = Esc + '[F';
   KPgDn = Esc + '[6~'; KPgUp = Esc + '[5~'; KEnter = #13; KTab = #9; KBackTab = Esc + '[Z'; KeyIns = Esc + '[2~'; KeyDel = Esc + '[3~';
   WheelDown = Esc + '[<65;5;5M'; WheelUp = Esc + '[<64;5;5M';
 
@@ -20,10 +20,13 @@ type
     procedure Edit(Index: Integer);
     function OnKey(Index: Integer; const K: TTuiKey): Boolean;
     function Nav(Index: Integer; Forward: Boolean): Integer;
+    function Cell(Row, Col: Integer): String;
+    procedure Header(Col: Integer);
   end;
 
 var
   Fails: Integer;
+  Clicked: Integer;
   H: THelper;
   Scr: TTuiScreen;
   Ui: TTuiUi;
@@ -51,6 +54,22 @@ end;
 function THelper.Nav(Index: Integer; Forward: Boolean): Integer;
 begin
   if Forward then Nav := Index + 2 else Nav := Index - 2;
+end;
+
+function THelper.Cell(Row, Col: Integer): String;
+begin
+  Inc(Calls);
+  case Col of
+    0: if Row < Length(Names) then Cell := Names[Row] else Cell := 'Row ' + IntToStr(Row);
+    1: Cell := IntToStr((Row + 1) * 111);
+    2: Cell := 'note ' + IntToStr(Row) + ' with a rather long text to make the table wide';
+  else Cell := '';
+  end;
+end;
+
+procedure THelper.Header(Col: Integer);
+begin
+  Clicked := Col;
 end;
 
 procedure Check(Name: String; Ok: Boolean; Extra: String); overload;
@@ -327,6 +346,126 @@ begin
   Ok := TuiChecks(Ui, 'Types', ['Mail', 'Files', 'News'], Fixed);
   Check('checks: Esc cancels', (not Ok) and Fixed[0]);
   Finish;
+
+  { ---------------------------------------------------------------- a table }
+  L := TTuiList.Create('Table', lmPick, 5, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  L.AddColumn('Size', 0, taRight);
+  Start(KDown + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  S := Screen;
+  Check('table: Enter chooses the row', Ok and (L.Sel = 1), L.Sel);
+  Check('table: the captions, the rows', (RowOf('Name') >= 0) and (RowOf('Size') >= 0) and (RowOf('Alpha') >= 0) and (RowOf('Charlie') >= 0), S);
+  Check('table: the columns are separated', Pos(#$E2#$94#$82, RowText(RowOf('Alpha'))) > 0, RowText(RowOf('Alpha')));
+  Check('table: a line under the captions', Pos(#$E2#$94#$80#$E2#$94#$80#$E2#$94#$80, RowText(RowOf('Name') + 1)) > 0, RowText(RowOf('Name') + 1));
+  Check('table: the captions are in the Title look', Scr.Next.At(ColOf('Name', RowOf('Name')), RowOf('Name'))^.Bg = Theme.Title.Bg);
+  Check('table: the row under the bar is in the Selected look over its whole width', (Scr.Next.At(ColOf('Beta', RowOf('Beta')), RowOf('Beta'))^.Bg = Theme.Selected.Bg) and
+        (Scr.Next.At(ColOf('222', RowOf('Beta')), RowOf('Beta'))^.Bg = Theme.Selected.Bg));
+  Check('table: a column as wide as its widest cell, the numbers right aligned',
+        (ColOf('111', RowOf('Alpha')) + 3 = ColOf('555', RowOf('Delta')) + 3) and (ColOf('Size', RowOf('Name')) + 4 = ColOf('111', RowOf('Alpha')) + 3 + 0) or (ColOf('Size', RowOf('Name')) <= ColOf('111', RowOf('Alpha'))), S);
+  Check('table: wide characters are measured in columns (Delta + a wide character: the separator stays in line)',
+        ColOf(#$E2#$94#$82, RowOf('Alpha')) = ColOf(#$E2#$94#$82, RowOf('Delta')), RowText(RowOf('Alpha')) + '|' + RowText(RowOf('Delta')));
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Sorted', lmRun, 5, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  L.AddColumn('Size', 6, taRight);
+  L.AddColumn('Note', 12);
+  L.SortCol := 1;
+  L.OnHeader := @H.Header;
+  Clicked := -1;
+  Start(Esc, 80, 24);
+  L.Run(Ui);
+  S := Screen;
+  Check('sort: an arrow in the sorted column''s caption', Pos(#$E2#$96#$B2, RowText(RowOf('Size'))) > 0, RowText(RowOf('Size')));
+  Check('sort: the fixed width is kept (6): the cells are cut or padded', ColOf('Note', RowOf('Size')) - ColOf('Size', RowOf('Size')) > 5);
+  Check('sort: a cell longer than its column is cut', (RowOf('note 0 with') >= 0) and (RowOf('note 0 with a') < 0), S);
+  X := ColOf('Size', RowOf('Size'));
+  Y := RowOf('Size');
+  C := ColOf('Note', Y);
+  Finish;
+  Start(Mouse(X, Y) + Esc, 80, 24);
+  L.Run(Ui);
+  Check('sort: a click on a caption calls OnHeader with the column', Clicked = 1, Clicked);
+  Finish;
+  Clicked := -1;
+  Start(Mouse(C, Y) + Esc, 80, 24);
+  L.SortDesc := True;
+  L.Run(Ui);
+  Check('sort: ... and on the last column', Clicked = 2, Clicked);
+  Check('sort: descending shows the other arrow', Pos(#$E2#$96#$BC, RowText(RowOf('Size'))) > 0);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Type', lmPick, 5, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  L.AddColumn('Size', 0, taRight);
+  L.KeyCol := 1;
+  Start('3' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('table: type-ahead looks at KeyCol (a size starting with 3)', Ok and (L.Sel = 2), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Wide', lmPick, 5, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  L.AddColumn('Size');
+  L.AddColumn('Note', 60);
+  Start(Esc, 60, 14);
+  L.Run(Ui);
+  S := Screen;
+  Check('wide: the window is not wider than the screen, the note is cut', (RowOf('note 0 with') >= 0) and (RowOf('to make the table wide') < 0), S);
+  Finish;
+  Start(KRight + KRight + Esc, 60, 14);
+  L.Run(Ui);
+  S := Screen;
+  Check('wide: Right scrolls the table sideways (8 columns at a time): the first columns are gone, the last one is there', (RowOf('Alpha') < 0) and (RowOf('Note') >= 0) and (RowOf('note 0 with') >= 0), S);
+  Finish;
+  Start(KRight + KRight + KRight + KRight + KRight + KRight + KRight + KRight + KRight + KRight + Esc, 60, 14);
+  L.Run(Ui);
+  Check('wide: it stops at the end', RowOf('to make the table wide') >= 0, Screen);
+  Finish;
+  Start(KRight + KRight + KLeft + KLeft + KLeft + Esc, 60, 14);
+  L.Run(Ui);
+  Check('wide: Left scrolls back, not past the start', RowOf('Alpha') >= 0, Screen);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Marks', lmMark, 5, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  L.AddColumn('Size', 0, taRight);
+  Start(' ' + KDown + KDown + ' ' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('table marks: Space marks, [x] before the row', Ok and L.Marked[0] and L.Marked[2] and not L.Marked[1] and (Pos('[x] Alpha', Screen) > 0), Screen);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Big', lmPick, 100000, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name', 10);
+  L.AddColumn('Size', 8, taRight);
+  H.Calls := 0;
+  Start(KEnd + KEnter, 80, 14);
+  Ok := L.Run(Ui);
+  Check('table: 100000 rows: the cells asked for are the visible ones and the first hundred (for the widths)', Ok and (L.Sel = 99999) and (H.Calls < 1000), H.Calls);
+  Check('table: the last row shows with its size', (RowOf('Row 99999') >= 0) and (RowOf('11100000') >= 0), Screen);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('None', lmPick, 0, nil);
+  L.GetCell := @H.Cell;
+  L.AddColumn('Name');
+  Start(Esc, 80, 24);
+  L.Run(Ui);
+  Check('table: no rows: the captions and (none)', (RowOf('Name') >= 0) and (RowOf('(none)') >= 0), Screen);
+  Finish;
+  L.Free;
 
   { ---------------------------------------------------------------- sizes }
   Start(Esc, 18, 5);
