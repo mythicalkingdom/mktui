@@ -119,6 +119,8 @@ begin
   Bar.AddItem(M, '~A~bout', '', cmAbout);
   Bar.SetChecked(cmWrap, True);
   Bar.SetDisabled(cmCut, True);
+  Bar.SetHint(cmOpen, 'Open a file');
+  Bar.SetHint(cmUndo, 'Undo the last change');
 
   { ---------------------------------------------------------------- the bar }
   Start(Esc, 60, 14);
@@ -243,6 +245,17 @@ begin
   Start(Esc + '[<0;3;3M' + KEnter, 60, 14);
   Id := Bar.Run(Ui, 0);
   Check('mouse: a click on a separator does nothing, the menu stays open', Id = cmNew, Id);
+  Finish;
+
+  { ---------------------------------------------------------------- hints }
+  Start(KDown + Esc, 60, 14);
+  Bar.Run(Ui, 0);
+  Check('hint: the hint of the selected item is on the last row', Pos('Open a file', RowText(13)) > 0, RowText(13));
+  Check('hint: in the Hint look', Scr.Next.At(2, 13)^.Bg = Theme.Hint.Bg);
+  Finish;
+  Start(Esc, 60, 14);
+  Bar.Run(Ui, 0);
+  Check('hint: an item without one shows none', Pos('Open a file', RowText(13)) = 0, RowText(13));
   Finish;
 
   { ---------------------------------------------------------------- sizes }

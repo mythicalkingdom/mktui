@@ -25,7 +25,9 @@ LAYERS = {
     'tuichars': 8,
     'tuifiles': 8,
     'tuiconf': 8,
+    'tuiattr': 8,
     'tuiform': 9,
+    'tuilist': 9,
     'tuimenubar': 10,
 }
 # units of the Free Pascal run-time library and packages that mktui may use

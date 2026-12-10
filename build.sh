@@ -10,7 +10,7 @@ python3 "$MKRTL/tests/filecalls.py" src > /dev/null || { python3 "$MKRTL/tests/f
 for f in src/*.pas; do                                   # every unit on its own (a unit that no program uses is checked too)
   fpc $FLAGS "$f" > build/compile.log 2>&1 || { cat build/compile.log; exit 1; }
 done
-for p in examples/tuihello examples/tuidemo examples/tuimini examples/tuiapp examples/tuibar tests/tuitest tests/tuiuitest tests/tuifilestest tests/tuiformtest tests/tuimenubartest; do
+for p in examples/tuihello examples/tuidemo examples/tuimini examples/tuiapp examples/tuibar tests/tuitest tests/tuiuitest tests/tuifilestest tests/tuiformtest tests/tuimenubartest tests/tuilisttest tests/tuiattrtest; do
   fpc $FLAGS -o"$(basename "$p")" "$p.pas" > build/compile.log 2>&1 || { cat build/compile.log; exit 1; }
 done
 ./build/tuihello || exit 1
@@ -19,5 +19,7 @@ TUIFILESTEST_CONFIG="$PWD/build/envconf" ./build/tuifilestest > build/tuifileste
 ./build/tuiuitest > build/tuiuitest.log; rc=$?; tail -1 build/tuiuitest.log; grep FAIL build/tuiuitest.log; [ $rc = 0 ] || exit 1
 ./build/tuiformtest > build/tuiformtest.log; rc=$?; tail -1 build/tuiformtest.log; grep FAIL build/tuiformtest.log; [ $rc = 0 ] || exit 1
 ./build/tuimenubartest > build/tuimenubartest.log; rc=$?; tail -1 build/tuimenubartest.log; grep FAIL build/tuimenubartest.log; [ $rc = 0 ] || exit 1
+./build/tuilisttest > build/tuilisttest.log; rc=$?; tail -1 build/tuilisttest.log; grep FAIL build/tuilisttest.log; [ $rc = 0 ] || exit 1
+./build/tuiattrtest > build/tuiattrtest.log; rc=$?; tail -1 build/tuiattrtest.log; grep FAIL build/tuiattrtest.log; [ $rc = 0 ] || exit 1
 python3 tests/tuidemotest.py build > build/tuidemotest.log; rc=$?; tail -1 build/tuidemotest.log; grep FAIL build/tuidemotest.log; [ $rc = 0 ] || exit 1
 python3 tests/tuiexamplestest.py build build/exwork > build/tuiexamplestest.log; rc=$?; tail -1 build/tuiexamplestest.log; grep FAIL build/tuiexamplestest.log; [ $rc = 0 ] || exit 1

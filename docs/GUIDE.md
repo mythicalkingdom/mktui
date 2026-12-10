@@ -6,9 +6,8 @@ resize with the terminal. It runs on Linux first; Windows and arm64 build, see [
 This guide has two halves. **Parts 1 to 3** get a menu driven program running in a few minutes. **Parts 4 to 13** are the reference: every widget,
 every argument, the theme, the settings file, drawing your own screen, testing.
 
-> **What is here, and what is not.** Forms (`TTuiForm`, [Part 5](#5-forms)) and menu bars (`TTuiMenuBar`, [Part 6](#tuimenubar)) are in. Not yet: a
-> scrolling table of records (a list you pick a row from, with columns), which is the next piece on the roadmap (`PLAN.md`). A `Menu` over a list of
-> strings does the simple cases meanwhile.
+> **What is here.** Menus and dialogs ([Part 6](#6-widget-reference)), forms (`TTuiForm`, [Part 5](#5-forms)), menu bars (`TTuiMenuBar`), long lists
+> (`TTuiList`: pick, edit, mark) and a DOS attribute picker. Not yet: a table with several columns per row (a list shows one line of text per item).
 
 Contents: [1 Set up](#1-set-up) · [2 The smallest program](#2-the-smallest-program) · [3 A fuller program](#3-a-fuller-program) · [4 How it fits together](#4-how-it-fits-together) ·
 [5 Forms](#5-forms) · [6 Widget reference](#6-widget-reference) · [7 Keys and mouse](#7-keys-and-the-mouse) · [8 Drawing your own screen](#8-drawing-your-own-screen) ·
@@ -138,6 +137,8 @@ Read `tuiapp.pas` top to bottom; it is about 200 lines.
 | `TTuiUi` | `TuiUi` | the widgets: `Menu`, `Input`, `Ask`, `YesNo`, `Message`, `ShowText`, `PickColour`, `Wait`, `MenuTwo`, and `GetKey`. |
 | `TTuiForm` | `TuiForm` | a window of labelled fields: text, number, hex, character, yes/no, choice, buttons; checks; hot keys. |
 | `TTuiMenuBar` | `TuiMenuBar` | titles in a row and drop-down menus with hot keys, shortcuts, check marks. |
+| `TTuiList` | `TuiList` | a scrolling list of any length: pick one, edit them one after another, mark several. The program supplies the text of item *i* on request. |
+| `TuiPickAttr` | `TuiAttr` | the colour picker for a DOS attribute byte (16 x 8). |
 | `TTuiEdit` | `TuiEdit` | the line editor inside `Input` and the form's fields (use it for a field of your own). |
 | `Theme` | `TuiTheme` | the colours every widget uses; one global record, restylable by the user. |
 | `TTuiConf` | `TuiConf` | a `key=value` settings file in the right place for the system. |
@@ -397,6 +398,7 @@ M := Bar.AddMenu('~F~ile');                        { a title; ~x~ is its hot key
 Bar.AddItem(M, '~O~pen ...', 'Ctrl+O', cmOpen);    { caption, the shortcut text shown at the right, the id you get back }
 Bar.AddSeparator(M);
 Bar.AddItem(M, 'E~x~it', 'Alt+X', cmQuit);
+Bar.SetHint(cmOpen, 'Open a file');                 { shown on the last row while the item is selected }
 
 { in the base layer: }  Bar.Draw(S);
 
@@ -416,6 +418,7 @@ If M >= 0 Then
 | `AddSeparator(Menu)` | a line |
 | `SetChecked(Id, On)` | a check mark (a toggle such as "Word wrap") |
 | `SetDisabled(Id, On)` | the item is dimmed and cannot be chosen |
+| `SetHint(Id, Text)` | a line shown on the last row of the screen while the item is selected |
 | `Draw(S, Active)` | the bar into the frame (`Run` does this itself while a menu is open) |
 | `Opens(K)` | which menu the key opens |
 | `Run(Ui, Menu)` | opens the menu over the program; returns the id chosen or -1 |
@@ -424,6 +427,71 @@ If M >= 0 Then
 In an open menu: Up / Down (dimmed items and separators are skipped), Home / End, **Left / Right** to the next menu, **Enter** or Space chooses, the underlined **letter** chooses that
 item at once, **Esc** or F10 closes. Mouse: a click on an item chooses, on another title switches, elsewhere closes; the wheel moves.
 A bar wider than the screen is cut; a drop-down taller than the screen scrolls. Run `examples/tuibar.pas` for a bar with a form and a chooser.
+
+### `TuiPickList`, `TuiRunList`, `TuiMarkList`, `TuiChecks` (long lists)
+
+<a id="tuilist"></a>
+
+For a list too long or too dynamic for `Menu` (records, areas, users): the list does **not** hold the items. It asks you for the text of item *i* when it draws it, so
+a list of 100 000 records costs what the window shows. Items are numbered from 0.
+
+```pascal
+Function TApp.AreaText(Index: Integer): String;      { a method of your object: Function(Index: Integer): String Of Object }
+  Begin
+  AreaText := Areas[Index].Name;
+  End;
+
+Chosen := 0;
+If TuiPickList(Ui, 'Choose an area', Length(Areas), @AreaText, Chosen) Then ...      { one item }
+TuiRunList(Ui, 'Areas', Length(Areas), @AreaText, @EditArea);                         { Enter on an item calls EditArea(Index); the list is drawn again }
+If TuiMarkList(Ui, 'Send to', N, @NodeText, Marked) Then ...                           { Marked: Array Of Boolean, one per item }
+If TuiChecks(Ui, 'Types', ['Mail', 'Files', 'News'], Marked) Then ...                  { the same over a few fixed names }
+```
+
+| Call | Keys | Returns |
+|---|---|---|
+| `TuiPickList(Ui, Title, Count, GetText, Chosen)` | Enter or double click chooses, Esc cancels. `Chosen` is where the bar starts and, on `True`, the item | `True` when one was chosen |
+| `TuiRunList(Ui, Title, Count, GetText, Edit)` | Enter or double click calls `Edit(Index)` (open a form, say); Esc leaves | nothing |
+| `TuiMarkList(Ui, Title, Count, GetText, Marked)` | Space or a click marks, **Enter is OK**, Esc cancels (the marks stay as they were) | `True` for OK |
+| `TuiChecks(Ui, Title, Names, Marked)` | as `TuiMarkList`, for a few named choices | `True` for OK |
+
+Everywhere: Up / Down, PgUp / PgDn, Home / End, the wheel (3 lines); **typing letters jumps to the next item that starts with them** (the letters are forgotten after a second; a
+letter repeated goes to the next item with that letter); a click selects, a double click chooses. A scroll bar shows when the list is longer than the window. The window is as wide as
+the longest of the first hundred items (set `Width` for more), as high as the list within the screen, and never wider than the screen.
+
+For more, create a **`TTuiList`** yourself and set its fields before `Run`:
+
+| Field | Meaning |
+|---|---|
+| `Mode` | `lmPick`, `lmRun` or `lmMark` |
+| `Count`, `Sel` | the number of items; the item under the bar (also the answer) |
+| `Width` | columns for an item; 0 = measured |
+| `Footer` | the line of keys under the list (a hint for your own keys) |
+| `GetText` | `Function(Index: Integer): String Of Object` |
+| `OnActivate` | `lmRun`: Enter or a double click |
+| `OnKey` | `Function(Index: Integer; Const K: TTuiKey): Boolean Of Object`: called for the keys the list does not use (Ins, Del, F-keys). Return `True` when you handled it; the list is drawn again, and **`Count` may have changed** (add or delete a record) |
+| `OnNav` | `Function(Index: Integer; Forward: Boolean): Integer Of Object`: Tab / Shift-Tab: the item to go to |
+| `Marked` | `lmMark`: one flag per item |
+
+```pascal
+L := TTuiList.Create('Areas', lmRun, Length(Areas), @AreaText);
+L.OnActivate := @EditArea;
+L.OnKey := @AreaKey;                 { Ins adds an area and bumps L.Count }
+L.Footer := 'Enter edit   Ins add   Del delete';
+L.Run(Ui);
+L.Free;
+```
+
+### `TuiPickAttr` (a DOS colour attribute)
+
+```pascal
+Function TuiPickAttr(Ui: TTuiUi; Const Title: String; Var Attr: Byte): Boolean;
+Function TuiDosColour(N: Integer): TTuiColour;      { DOS colour 0..15 -> a colour to draw with (DOS 1 is blue, ANSI 1 is red) }
+Function TuiAttrFg(Attr: Byte): TTuiColour;  Function TuiAttrBg(Attr: Byte): TTuiColour;
+```
+
+For programs that keep a colour as one byte, the DOS way: bits 0..3 the foreground, bits 4..6 the background (bit 7 is left as it was). The picker is a grid of 16 columns
+(foreground) by 8 rows (background), each cell a `*` in its own colours; arrows, Home / End, a click, Enter or a double click take it; a sample and the numbers show under the grid.
 
 ### `GetKey` and `GetKeyTimed`
 
@@ -646,7 +714,7 @@ Differences to know about:
 ## 13. Cheat sheet
 
 ```pascal
-Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiForm, TuiMenuBar, TuiFiles, TuiConf;
+Uses SysUtils, TuiCell, TuiKeys, TuiTerm, TuiScreen, TuiTheme, TuiUi, TuiForm, TuiMenuBar, TuiList, TuiAttr, TuiFiles, TuiConf;
 
 TuiTermSize(Cols, Rows);  TuiTermDepth;  TuiTermUtf8
 S  := TTuiScreen.Create(Cols, Rows, TuiTermDepth);  S.Mouse := True;  S.Open;  ...  S.Close;
@@ -662,6 +730,8 @@ F.Run(Ui) -> Boolean; values in F.Fields[i].Text / .Value;  .ReadOnly .Hidden .D
 Bar := TTuiMenuBar.Create;  Bar.AddMenu('~F~ile');  Bar.AddItem(M, 'caption', 'Ctrl+O', Id);  Bar.Draw(S);  Bar.Opens(K) -> menu;  Bar.Run(Ui, M) -> Id
 Ui.Message(Title, 'line' + #10 + 'line');  Ui.ShowText(Title, [lines]);  Ui.Wait('text')
 Ui.PickColour(Title, Colour)             -> Boolean
+TuiPickAttr(Ui, Title, Attr: Byte)       -> Boolean   (DOS attribute)
+TuiPickList(Ui, Title, Count, @GetText, Chosen) -> Boolean;  TuiRunList(Ui, Title, Count, @GetText, @Edit);  TuiMarkList(...);  TuiChecks(Ui, Title, [names], Marked)
 TuiChooseFile(Ui, Title, Dir, '.txt,.md', Path)   -> Boolean
 TuiPickChar(Ui, Recent, U)               -> Boolean
 Ui.GetKey(K)  /  Ui.GetKeyTimed(K, Ms)   -> your own loop

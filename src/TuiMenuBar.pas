@@ -28,6 +28,7 @@ Type
   TTuiMenuItem = Record
     Caption: String;                    {~x~ marks the hot key}
     Shortcut: String;                   {shown at the right (the program handles the key itself)}
+    Hint: String;                       {shown on the last row of the screen while the item is selected ('' = nothing)}
     Id: Integer;                        {what Run returns}
     Disabled: Boolean;
     Checked: Boolean;                   {a check mark before the caption}
@@ -50,6 +51,7 @@ Type
     Function  Find(Id: Integer; Var Menu, Item: Integer): Boolean;      {where the item with this Id is}
     Procedure SetChecked(Id: Integer; Checked: Boolean);
     Procedure SetDisabled(Id: Integer; Disabled: Boolean);
+    Procedure SetHint(Id: Integer; Const Hint: String);
     Procedure Draw(S: TTuiScreen; Active: Integer = -1);                {the bar (Active: the title shown as open)}
     Function  Opens(Const K: TTuiKey): Integer;                         {the menu this key opens, -1 when none}
     Function  Run(Ui: TTuiUi; Menu: Integer): Integer;                  {the id of the item chosen, -1 when closed}
@@ -138,6 +140,15 @@ Procedure TTuiMenuBar.SetChecked(Id: Integer; Checked: Boolean);
   Begin
   If Find(Id, M, I) Then
     Menus[M].Items[I].Checked := Checked;
+  End;
+
+
+Procedure TTuiMenuBar.SetHint(Id: Integer; Const Hint: String);
+  Var
+    M, I: Integer;
+  Begin
+  If Find(Id, M, I) Then
+    Menus[M].Items[I].Hint := Hint;
   End;
 
 
@@ -356,6 +367,11 @@ Function TTuiMenuBar.Run(Ui: TTuiUi; Menu: Integer): Integer;
       DrawCap(S, X + 3, Y + 1 + I, W - 5, Menus[M].Items[Q].Caption, L, Hk);
       If (Menus[M].Items[Q].Shortcut <> '') And (TuiTextWidth(TuiPlainCaption(Menus[M].Items[Q].Caption)) + 3 + TuiTextWidth(Menus[M].Items[Q].Shortcut) + 1 <= W - 2) Then
         TuiPutLook(S, X + W - 1 - TuiTextWidth(Menus[M].Items[Q].Shortcut) - 1, Y + 1 + I, Menus[M].Items[Q].Shortcut, L);
+      End;
+    If (Sel >= 0) And (Menus[M].Items[Sel].Hint <> '') And (S.Rows > Row + 2) Then
+      Begin
+      TuiFillLook(S, 0, S.Rows - 1, S.Cols, Theme.Hint);
+      TuiPutLook(S, 1, S.Rows - 1, TuiTextCut(Menus[M].Items[Sel].Hint, S.Cols - 2), Theme.Hint);
       End;
     S.SetCursor(0, 0, False);
     S.Flush;
