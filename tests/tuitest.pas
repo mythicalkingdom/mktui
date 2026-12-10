@@ -189,6 +189,9 @@ begin
     (TuiCharWidth(65) = 1) and (TuiCharWidth($E9) = 1) and (TuiCharWidth($6F22) = 2) and (TuiCharWidth($1F600) = 2) and (TuiCharWidth($2588) = 1) and (TuiCharWidth($1FB00) = 1) and (TuiCharWidth($2800) = 1));
   Check('width: combining accent, zero width joiner, variation selector, Hangul medial vowel 0; Hangul lead 2; a control 0',
     (TuiCharWidth($301) = 0) and (TuiCharWidth($200D) = 0) and (TuiCharWidth($FE0F) = 0) and (TuiCharWidth($1160) = 0) and (TuiCharWidth($1100) = 2) and (TuiCharWidth(7) = 0));
+  Check('width: Unicode 16: trigrams U+2630..2637 are wide, Garay / Kirat Rai / Todhri letters 1, Kirat Rai vowel signs U+16D68 0 (combining), U+0897 0, U+1171E (Ahom medial ra, now spacing) 1',
+    (TuiCharWidth($2630) = 2) and (TuiCharWidth($2637) = 2) and (TuiCharWidth($2638) = 1) and (TuiCharWidth($10D4A) = 1) and (TuiCharWidth($16D43) = 1) and
+    (TuiCharWidth($10D69) = 0) and (TuiCharWidth($0897) = 0) and (TuiCharWidth($1171E) = 1));
   Check('width: soft hyphen 1, fullwidth A 2, U+3000 2', (TuiCharWidth($AD) = 1) and (TuiCharWidth($FF21) = 2) and (TuiCharWidth($3000) = 2));
 
   { ---- UTF-8 }

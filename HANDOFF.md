@@ -61,7 +61,7 @@ This is why it feels responsive: one diffed write per key, no view tree, no idle
 * **Themes:** the chrome uses fixed palette colours (black on light grey, selected = white on black).  A theme record (fg, bg, selected, frame, shadow) would be the first generalisation.
 * **Key set:** a key table (name to key) so programs can offer their own bindings; mkdraw8's are hard-coded in `HandleKey`.
 * **Mouse:** click, drag, wheel, pixel position (`?1016`) work in the parser; widgets use only click and wheel.  Double click, hover, drag of windows are not done.
-* **Unicode data:** widths are from Unicode 15.1 (`gen-u8-width.py`); the block characters of Unicode 16 (sextants / octants / quarters) are handled by mkdraw8's tables, not here.  A names table (for a character search) is not present.
+* **Unicode data:** widths are from Unicode 16.0 (`tools/gen-tui-width.py`, run on the UCD files); the block characters of Unicode 16 (sextants / octants / quarters) are handled by mkdraw8's tables, not here.  A names table (for a character search) is not present.
 
 ## Couplings found while splitting mkrtl (cut these when the units are copied)
 
