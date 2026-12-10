@@ -288,6 +288,38 @@ begin
   Check('wait: drawn once and written, no key is read', (Pos('Working', RowText(Scr.Next, 6)) > 0) and (Pos('Working', RowText(Scr.Next, 6)) > 0) and ModelSame);
   Finish;
 
+  { ---- hot keys: ~x~ in an item }
+  Start('s', 40, 12);
+  R := Ui.Menu('Hot', ['~O~pen', '~S~ave', 'Save ~a~s'], 0);
+  Check('hot key: a letter chooses the only item with it', R = 1);
+  Finish;
+  Start('A', 40, 12);
+  R := Ui.Menu('Hot', ['~O~pen', '~S~ave', 'Save ~a~s'], 0);
+  Check('hot key: upper case matches too', R = 2);
+  Finish;
+  Start('s' + KEnter, 40, 12);
+  R := Ui.Menu('Hot', ['~S~tart', '~S~top', 'Other'], 0);
+  Check('hot key: two items with a letter: it moves to the next, Enter chooses', R = 1);
+  Finish;
+  Start('x' + KEnter, 40, 12);
+  R := Ui.Menu('Hot', ['~O~pen', 'Close'], 0);
+  Check('hot key: a letter nobody has does nothing', R = 0);
+  Finish;
+  Start(Esc, 40, 12);
+  R := Ui.Menu('Hot', ['~O~pen', 'Close'], 1);
+  Check('hot key: the marks are not drawn, the item is as wide as its text', (Pos('Open', RowText(Scr.Next, 5)) > 0) and (Pos('~', RowText(Scr.Next, 5)) = 0), RowText(Scr.Next, 5));
+  Finish;
+  Start('c', 40, 12);
+  Cat := 0; Sel := 0;
+  R := Ui.MenuTwo('Menu', ['~E~dit', '~V~iew'], ['0|10|~C~ut|^X', '0|11|Cop~y~|^C', '1|20|~Z~oom|F5'], Cat, Sel);
+  Check('hot key: in a group list a letter goes to the group (c is no group: nothing)', R = -1);
+  Finish;
+  Start('v' + 'z', 60, 14);
+  Cat := 0; Sel := 0;
+  R := Ui.MenuTwo('Menu', ['~E~dit', '~V~iew'], ['0|10|~C~ut|^X', '0|11|Cop~y~|^C', '1|20|~Z~oom|F5'], Cat, Sel);
+  Check('hot key: a group letter selects the group, then a letter in its items chooses (Zoom, 20)', (R = 20) and (Cat = 1));
+  Finish;
+
   { ---- a menu of groups }
   Start(KDown + KEnter + KEnter, 60, 14);
   Cat := 0; Sel := 0;

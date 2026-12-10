@@ -63,8 +63,6 @@ Type
 
 Implementation
 
-Uses TuiForm;      {TuiPlainCaption, TuiHotkeyOf}
-
 Function IMax(A, B: Integer): Integer;
   Begin
   If A > B Then IMax := A Else IMax := B;
@@ -179,34 +177,8 @@ Function TTuiMenuBar.TitleX(S: TTuiScreen; M: Integer): Integer;
 
 
 Procedure DrawCap(S: TTuiScreen; X, Y, MaxW: Integer; Const Caption: String; Const L, H: TTuiLook);
-  Var
-    I, W, Used: Integer;
-    Hot, Done: Boolean;
-    Seg: String;
   Begin
-  Hot := False;
-  Used := 0;
-  Seg := '';
-  For I := 1 To Length(Caption) + 1 Do
-    Begin
-    Done := I > Length(Caption);
-    If Done Or (Caption[I] = '~') Then
-      Begin
-      If Seg <> '' Then
-        Begin
-        If Used + TuiTextWidth(Seg) > MaxW Then
-          Seg := TuiTextFit(Seg, MaxW - Used);
-        W := TuiTextWidth(Seg);
-        If Hot Then TuiPutLook(S, X + Used, Y, Seg, H) Else TuiPutLook(S, X + Used, Y, Seg, L);
-        Inc(Used, W);
-        Seg := '';
-        End;
-      If Not Done Then
-        Hot := Not Hot;
-      End
-    Else
-      Seg := Seg + Caption[I];
-    End;
+  TuiPutCaption(S, X, Y, MaxW, Caption, L, H);
   End;
 
 

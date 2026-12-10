@@ -282,8 +282,12 @@ A centred window listing `Items`. Returns the **index** chosen, or **-1** for Es
 | `Sel` | the line highlighted at first (clamped to the list); pass the last answer to keep the place |
 
 Keys: Up/Down, Home/End, PgUp/PgDn, **Enter** chooses, **Esc** cancels. Mouse: a click chooses that line; the wheel scrolls.
-A list longer than the screen scrolls, with an arrow in the corner when there is more. There are no hot-keys per item; to choose by letter, put the
-letter in the label and use `GetKey` yourself (Part 7) or `Ask`.
+A list longer than the screen scrolls, with an arrow in the corner when there is more.
+
+**Hot keys:** put `~x~` round one character of an item (`'~O~pen'`, `'Save ~a~s'`; `~~` is a literal tilde). The marks are not shown, the character is drawn in the `Hotkey`
+colour, and pressing that letter (either case, no Ctrl or Alt) **chooses the item**. If several items share a letter the first press moves to the next of them
+and Enter chooses. Items without marks work as before. The same marks work in `MenuTwo` (a group letter goes to that group and into its items; a letter in
+the items chooses) and in forms and the menu bar. `TuiPlainCaption`, `TuiHotkeyOf` (TuiCell) and `TuiPutCaption` (TuiTheme) are there for your own widgets.
 
 ### `MenuTwo` (groups on the left, items on the right)
 

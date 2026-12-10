@@ -82,6 +82,9 @@ Function TuiTextFit(Const S: String; Cols: Integer): String;               {the 
 Function TuiTextCut(Const S: String; Cols: Integer): String;               {S cut to Cols columns, or S as it is}
 Function TuiTextPad(Const S: String; Cols: Integer): String;               {S cut or padded with spaces to exactly Cols columns}
 Function TuiTextTail(Const S: String; Cols: Integer): String;              {the longest end of S that fits in Cols columns (a long path: its last part)}
+Procedure TuiCaptionParts(Const Caption: String; Var Plain: String; Var HotAt, HotLen: Integer);   {a caption with a hot key: ~x~ marks one character (Plain is the text without the marks; HotAt, HotLen: where the character is in Plain, bytes, 1 based; 0 when there is none); ~~ is a tilde; a ~ that is not part of a pair of marks around one character stays as it is}
+Function TuiPlainCaption(Const Caption: String): String;                  {the caption without the marks}
+Function TuiHotkeyOf(Const Caption: String): LongWord;                     {the marked character, in lower case (0 when there is none)}
 
 
 Implementation
@@ -312,6 +315,75 @@ Function TuiTextPad(Const S: String; Cols: Integer): String;
   If W < Cols Then
     T := T + StringOfChar(' ', Cols - W);
   TuiTextPad := T;
+  End;
+
+
+Procedure TuiCaptionParts(Const Caption: String; Var Plain: String; Var HotAt, HotLen: Integer);
+  Var
+    I, J, K: Integer;
+    U: LongWord;
+  Begin
+  Plain := '';
+  HotAt := 0;
+  HotLen := 0;
+  I := 1;
+  While I <= Length(Caption) Do
+    Begin
+    If Caption[I] <> '~' Then
+      Begin
+      Plain := Plain + Caption[I];
+      Inc(I);
+      Continue;
+      End;
+    If (I < Length(Caption)) And (Caption[I + 1] = '~') Then
+      Begin
+      Plain := Plain + '~';                           {~~}
+      Inc(I, 2);
+      Continue;
+      End;
+    J := I + 1;
+    If J <= Length(Caption) Then
+      Begin
+      K := J;
+      U := TuiDecode(Caption, K);                     {K is past the one character}
+      If (U <> 0) And (K <= Length(Caption)) And (Caption[K] = '~') And (HotAt = 0) Then
+        Begin
+        HotAt := Length(Plain) + 1;
+        HotLen := K - J;
+        Plain := Plain + Copy(Caption, J, K - J);
+        I := K + 1;
+        Continue;
+        End;
+      End;
+    Plain := Plain + '~';                             {a ~ that marks nothing}
+    Inc(I);
+    End;
+  End;
+
+
+Function TuiPlainCaption(Const Caption: String): String;
+  Var
+    A, L: Integer;
+  Begin
+  TuiCaptionParts(Caption, TuiPlainCaption, A, L);
+  End;
+
+
+Function TuiHotkeyOf(Const Caption: String): LongWord;
+  Var
+    P: String;
+    A, L, I: Integer;
+    U: LongWord;
+  Begin
+  TuiHotkeyOf := 0;
+  TuiCaptionParts(Caption, P, A, L);
+  If A = 0 Then
+    Exit;
+  I := A;
+  U := TuiDecode(P, I);
+  If (U >= Ord('A')) And (U <= Ord('Z')) Then
+    Inc(U, 32);
+  TuiHotkeyOf := U;
   End;
 
 

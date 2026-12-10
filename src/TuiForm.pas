@@ -99,10 +99,6 @@ Type
     Function  AtPoint(X, Y: Integer): Integer;
     End;
 
-Function TuiHotkeyOf(Const Caption: String): LongWord;           {the letter between ~ ~ in lower case (0 when there is none)}
-Function TuiPlainCaption(Const Caption: String): String;         {without the ~}
-
-
 Implementation
 
 Uses SysUtils;
@@ -116,34 +112,6 @@ Function IMax(A, B: Integer): Integer;
 Function IMin(A, B: Integer): Integer;
   Begin
   If A < B Then IMin := A Else IMin := B;
-  End;
-
-
-Function TuiPlainCaption(Const Caption: String): String;
-  Var
-    I: Integer;
-  Begin
-  TuiPlainCaption := '';
-  For I := 1 To Length(Caption) Do
-    If Caption[I] <> '~' Then
-      TuiPlainCaption := TuiPlainCaption + Caption[I];
-  End;
-
-
-Function TuiHotkeyOf(Const Caption: String): LongWord;
-  Var
-    P, I: Integer;
-    U: LongWord;
-  Begin
-  TuiHotkeyOf := 0;
-  P := Pos('~', Caption);
-  If (P = 0) Or (P >= Length(Caption)) Then
-    Exit;
-  I := P + 1;
-  U := TuiDecode(Caption, I);
-  If (U >= Ord('A')) And (U <= Ord('Z')) Then
-    Inc(U, 32);
-  TuiHotkeyOf := U;
   End;
 
 
@@ -647,41 +615,8 @@ Procedure TTuiForm.Press(I: Integer);
 { ------------------------------------------------------------------ drawing }
 
 Procedure TTuiForm.DrawCaption(X, Y, MaxW: Integer; Const Caption: String; Const L, H: TTuiLook);
-  Var
-    I: Integer;
-    Hot, Done: Boolean;
-    Seg: String;
-    Used, W: Integer;
   Begin
-  Hot := False;
-  Used := 0;
-  Seg := '';
-  For I := 1 To Length(Caption) + 1 Do
-    Begin
-    Done := I > Length(Caption);
-    If Done Or (Caption[I] = '~') Then
-      Begin
-      If Seg <> '' Then
-        Begin
-        W := TuiTextWidth(Seg);
-        If Used + W > MaxW Then
-          Begin
-          Seg := TuiTextFit(Seg, MaxW - Used);
-          W := TuiTextWidth(Seg);
-          End;
-        If Hot Then
-          TuiPutLook(S, X + Used, Y, Seg, H)
-        Else
-          TuiPutLook(S, X + Used, Y, Seg, L);
-        Inc(Used, W);
-        Seg := '';
-        End;
-      If Not Done Then
-        Hot := Not Hot;
-      End
-    Else
-      Seg := Seg + Caption[I];
-    End;
+  TuiPutCaption(S, X, Y, MaxW, Caption, L, H);
   End;
 
 

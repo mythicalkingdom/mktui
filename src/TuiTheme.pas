@@ -50,6 +50,7 @@ Function  TuiThemeSet(Const Role, Value: String): Boolean;                      
 Function  TuiThemeGet(Const Role: String): String;                               {the settings text of a role; '' for an unknown role}
 Procedure TuiPutLook(S: TTuiScreen; X, Y: Integer; Const Text: String; Const L: TTuiLook);   {UTF-8 text in a look}
 Procedure TuiFillLook(S: TTuiScreen; X, Y, W: Integer; Const L: TTuiLook);       {W blank cells in a look}
+Procedure TuiPutCaption(S: TTuiScreen; X, Y, MaxW: Integer; Const Caption: String; Const L, Hot: TTuiLook);   {a caption (TuiCaptionParts) in look L with its marked character in look Hot, cut to MaxW columns}
 
 
 Implementation
@@ -172,6 +173,33 @@ Function TuiThemeGet(Const Role: String): String;
 Procedure TuiPutLook(S: TTuiScreen; X, Y: Integer; Const Text: String; Const L: TTuiLook);
   Begin
   S.PutText(X, Y, Text, L.Fg, L.Bg, L.Fl);
+  End;
+
+
+Procedure TuiPutCaption(S: TTuiScreen; X, Y, MaxW: Integer; Const Caption: String; Const L, Hot: TTuiLook);
+  Var
+    P, Before, Mark, After: String;
+    A, N, W: Integer;
+  Begin
+  TuiCaptionParts(Caption, P, A, N);
+  If A = 0 Then
+    Begin
+    TuiPutLook(S, X, Y, TuiTextCut(P, MaxW), L);
+    Exit;
+    End;
+  Before := Copy(P, 1, A - 1);
+  Mark := Copy(P, A, N);
+  After := Copy(P, A + N, Length(P));
+  W := TuiTextWidth(Before);
+  If W + TuiTextWidth(Mark) > MaxW Then
+    Begin
+    TuiPutLook(S, X, Y, TuiTextCut(Before, MaxW), L);
+    Exit;
+    End;
+  TuiPutLook(S, X, Y, Before, L);
+  TuiPutLook(S, X + W, Y, Mark, Hot);
+  Inc(W, TuiTextWidth(Mark));
+  TuiPutLook(S, X + W, Y, TuiTextCut(After, MaxW - W), L);
   End;
 
 

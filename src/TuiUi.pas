@@ -291,7 +291,8 @@ Function TTuiUi.YesNo(Const Question: String; Default: Boolean): Boolean;
 Function TTuiUi.Menu(Const Title: String; Const Items: Array Of String; Sel: Integer): Integer;
   Var
     K: TTuiKey;
-    I, W, X, Y, H, Top, Vis: Integer;
+    I, J, N, First, After, W, X, Y, H, Top, Vis: Integer;
+    Hot: LongWord;
     L: TTuiLook;
     Small: Boolean;
   Begin
@@ -300,7 +301,7 @@ Function TTuiUi.Menu(Const Title: String; Const Items: Array Of String; Sel: Int
     Exit;
   W := TuiTextWidth(Title) + 6;
   For I := 0 To High(Items) Do
-    W := Max(W, TuiTextWidth(Items[I]) + 6);
+    W := Max(W, TuiTextWidth(TuiPlainCaption(Items[I])) + 6);
   Top := 0;
   If Sel < 0 Then Sel := 0;
   If Sel > High(Items) Then Sel := High(Items);
@@ -324,7 +325,10 @@ Function TTuiUi.Menu(Const Title: String; Const Items: Array Of String; Sel: Int
       Begin
       If I = Sel - Top Then L := Theme.Selected Else L := Theme.Normal;
       TuiFillLook(S, X + 2, Y + 2 + I, W - 4, L);
-      TuiPutLook(S, X + 3, Y + 2 + I, TuiTextCut(Items[Top + I], W - 6), L);
+      If I = Sel - Top Then
+        TuiPutCaption(S, X + 3, Y + 2 + I, W - 6, Items[Top + I], L, L)
+      Else
+        TuiPutCaption(S, X + 3, Y + 2 + I, W - 6, Items[Top + I], L, Theme.Hotkey);
       End;
     If Top > 0 Then
       S.Next.Put(X + W - 2, Y + 1, $2191, Theme.Frame.Fg, Theme.Frame.Bg, Theme.Frame.Fl);              {more above}
@@ -344,6 +348,33 @@ Function TTuiUi.Menu(Const Title: String; Const Items: Array Of String; Sel: Int
         kEnd: Sel := High(Items);
         kPgUp: Begin Dec(Sel, Vis); If Sel < 0 Then Sel := 0; End;
         kPgDn: Begin Inc(Sel, Vis); If Sel > High(Items) Then Sel := High(Items); End;
+      End
+    Else If K.Kind = kkChar Then
+      Begin
+      If K.Mods And (kmCtrl Or kmAlt) = 0 Then
+        Begin
+        Hot := K.Ch;
+        If (Hot >= Ord('A')) And (Hot <= Ord('Z')) Then Inc(Hot, 32);
+        N := 0;
+        First := -1;
+        After := -1;
+        For J := 0 To High(Items) Do
+          If TuiHotkeyOf(Items[J]) = Hot Then
+            Begin
+            Inc(N);
+            If First < 0 Then First := J;
+            If (J > Sel) And (After < 0) Then After := J;
+            End;
+        If N = 1 Then
+          Begin
+          Menu := First;                                  {the only item with that letter: chosen}
+          Exit;
+          End
+        Else If N > 1 Then
+          Begin
+          If After >= 0 Then Sel := After Else Sel := First;      {several: the next one is selected, Enter chooses}
+          End;
+        End;
       End
     Else If K.Kind = kkMouse Then
       Begin
@@ -387,7 +418,8 @@ Function Field(Const S: String; N: Integer): String;      {the N'th (0 based) fi
 Function TTuiUi.MenuTwo(Const Title: String; Const Cats: Array Of String; Const Items: Array Of String; Var Cat, Sel: Integer): Integer;
   Var
     K: TTuiKey;
-    I, J, N, CatW, ItemW, W, H, X, Y, Rows, Top, CatTop, Focus, KeyW, LabW, Clip: Integer;
+    I, J, N, CatW, ItemW, W, H, X, Y, Rows, Top, CatTop, Focus, KeyW, LabW, Clip, First, After: Integer;
+    Hot: LongWord;
     Idx: Array Of Integer;                      {the items of the group shown}
     L: TTuiLook;
     T, KeyT: String;
@@ -414,13 +446,13 @@ Function TTuiUi.MenuTwo(Const Title: String; Const Cats: Array Of String; Const 
     Exit;
   CatW := TuiTextWidth(Title);
   For I := 0 To High(Cats) Do
-    CatW := Max(CatW, TuiTextWidth(Cats[I]));
+    CatW := Max(CatW, TuiTextWidth(TuiPlainCaption(Cats[I])));
   LabW := 0;
   KeyW := 0;
   Rows := High(Cats) + 1;
   For I := 0 To High(Items) Do
     Begin
-    LabW := Max(LabW, TuiTextWidth(Field(Items[I], 2)));
+    LabW := Max(LabW, TuiTextWidth(TuiPlainCaption(Field(Items[I], 2))));
     KeyW := Max(KeyW, TuiTextWidth(Field(Items[I], 3)));
     N := 0;
     For J := 0 To High(Items) Do
@@ -468,7 +500,10 @@ Function TTuiUi.MenuTwo(Const Title: String; Const Cats: Array Of String; Const 
         Else
           L := Theme.Normal;
         TuiFillLook(S, X + 2, Y + 2 + I, CatW + 2, L);
-        TuiPutLook(S, X + 3, Y + 2 + I, TuiTextCut(Cats[CatTop + I], CatW), L);
+        If CatTop + I = Cat Then
+          TuiPutCaption(S, X + 3, Y + 2 + I, CatW, Cats[CatTop + I], L, L)
+        Else
+          TuiPutCaption(S, X + 3, Y + 2 + I, CatW, Cats[CatTop + I], L, Theme.Hotkey);
         End;
       If Top + I <= High(Idx) Then
         Begin
@@ -476,7 +511,10 @@ Function TTuiUi.MenuTwo(Const Title: String; Const Cats: Array Of String; Const 
         T := Field(Items[Idx[Top + I]], 2);
         KeyT := Field(Items[Idx[Top + I]], 3);
         TuiFillLook(S, X + CatW + 7, Y + 2 + I, ItemW, L);
-        TuiPutLook(S, X + CatW + 7, Y + 2 + I, TuiTextCut(T, Max(Clip, 1)), L);
+        If (Top + I = Sel) And (Focus = 1) Then
+          TuiPutCaption(S, X + CatW + 7, Y + 2 + I, Max(Clip, 1), T, L, L)
+        Else
+          TuiPutCaption(S, X + CatW + 7, Y + 2 + I, Max(Clip, 1), T, L, Theme.Hotkey);
         TuiPutLook(S, X + CatW + 7 + ItemW - TuiTextWidth(KeyT) - 1, Y + 2 + I, KeyT, L);
         End;
       End;
@@ -510,6 +548,53 @@ Function TTuiUi.MenuTwo(Const Title: String; Const Cats: Array Of String; Const 
           Else If Sel < High(Idx) Then Inc(Sel);
         kHome: If Focus = 0 Then Begin Cat := 0; Sel := 0; Collect; End Else Sel := 0;
         kEnd: If Focus = 0 Then Begin Cat := High(Cats); Sel := 0; Collect; End Else Sel := High(Idx);
+      End
+    Else If K.Kind = kkChar Then
+      Begin
+      If K.Mods And (kmCtrl Or kmAlt) = 0 Then
+        Begin
+        Hot := K.Ch;
+        If (Hot >= Ord('A')) And (Hot <= Ord('Z')) Then Inc(Hot, 32);
+        N := 0;
+        First := -1;
+        After := -1;
+        If Focus = 1 Then
+          Begin
+          For J := 0 To High(Idx) Do                      {the items of the group shown}
+            If TuiHotkeyOf(Field(Items[Idx[J]], 2)) = Hot Then
+              Begin
+              Inc(N);
+              If First < 0 Then First := J;
+              If (J > Sel) And (After < 0) Then After := J;
+              End;
+          If N = 1 Then
+            Begin
+            MenuTwo := StrToIntDef(Field(Items[Idx[First]], 1), -1);
+            Exit;
+            End
+          Else If N > 1 Then
+            Begin
+            If After >= 0 Then Sel := After Else Sel := First;
+            End;
+          End
+        Else
+          Begin
+          For J := 0 To High(Cats) Do                     {the groups: a letter goes to the group}
+            If TuiHotkeyOf(Cats[J]) = Hot Then
+              Begin
+              Inc(N);
+              If First < 0 Then First := J;
+              If (J > Cat) And (After < 0) Then After := J;
+              End;
+          If N > 0 Then
+            Begin
+            If After >= 0 Then Cat := After Else Cat := First;
+            Sel := 0;
+            Collect;
+            If N = 1 Then Focus := 1;                    {the only group with that letter: into its items}
+            End;
+          End;
+        End;
       End
     Else If K.Kind = kkMouse Then
       Begin
