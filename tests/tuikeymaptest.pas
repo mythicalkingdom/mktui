@@ -117,6 +117,16 @@ Begin
   Check('remove: all the keys of a command', (B.Find(Parse('Alt+Q')) = -1) and (B.IdOf('quit') = -1));
   B.Free;
 
+  { ---- TuiCtrlJIsKey: Ctrl+J as its own key }
+  Check('CtrlJIsKey off (default): byte 10 is Enter, Ctrl+J parses as Enter', (not TuiCtrlJIsKey) and (Typed(#10).Kind = kkKey) and (Typed(#10).Code = kEnter) and (Round('Ctrl+J') = 'Enter'), Round('Ctrl+J'));
+  TuiCtrlJIsKey := True;
+  Check('CtrlJIsKey on: byte 10 is Ctrl+J, byte 13 is still Enter', (Typed(#10).Kind = kkChar) and (Typed(#10).Ch = Ord('j')) and (Typed(#10).Mods = kmCtrl) and (Typed(#13).Kind = kkKey) and (Typed(#13).Code = kEnter));
+  Check('CtrlJIsKey on: Ctrl+J parses as Ctrl+J and matches the byte; Ctrl+M is still Enter', (Round('Ctrl+J') = 'Ctrl+J') and TuiKeyEqual(Typed(#10), Parse('Ctrl+J')) and (Round('Ctrl+M') = 'Enter'), Round('Ctrl+J'));
+  Check('CtrlJIsKey on: Ctrl+Alt+J keeps both modifiers', Round('Ctrl+Alt+J') = 'Ctrl+Alt+J', Round('Ctrl+Alt+J'));
+  P.Init; P.CtrlJIsKey := False; P.Feed(#10);
+  Check('CtrlJIsKey: the flag of one parser can differ from the global', P.Next(K2, True) and (K2.Kind = kkKey) and (K2.Code = kEnter));
+  TuiCtrlJIsKey := False;
+
   If Fails = 0 Then Writeln('failures: 0') Else Writeln('failures: ', Fails);
   If Fails <> 0 Then Halt(1);
 End.

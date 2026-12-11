@@ -6,7 +6,7 @@ Unit TuiVer;   {version of mktui}
 Interface
 
 Const
-  TuiVersion = '0.0.6';
+  TuiVersion = '0.0.7';
 
 Implementation
 

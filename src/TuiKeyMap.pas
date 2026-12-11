@@ -160,7 +160,12 @@ Function TuiParseKey(Const S: String; Var K: TTuiKey): Boolean;
       K.Mods := M And Not kmCtrl;
       Case U Of
         Ord('i'): K.Code := kTab;
-        Ord('m'), Ord('j'): K.Code := kEnter;
+        Ord('m'): K.Code := kEnter;
+        Ord('j'):
+          If TuiCtrlJIsKey Then
+            Begin K.Kind := kkChar; K.Mods := M; End         {Ctrl+J is its own key}
+          Else
+            K.Code := kEnter;
         Ord('h'): K.Code := kBack;
         Ord('['): K.Code := kEsc;
       Else

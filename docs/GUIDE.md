@@ -692,6 +692,8 @@ Item := 'Save' + #9 + Keys.KeyText(cmSave);              { 'Ctrl+S' ; KeysText g
 
 Notes on what a terminal can tell: `Ctrl+I` is Tab, `Ctrl+M` and `Ctrl+J` are Enter, `Ctrl+H` is Backspace, `Ctrl+[` is Esc and `Ctrl+@` is `Ctrl+Space`: the parser
 and `TuiParseKey` treat each pair as the same key, so a binding written either way matches. `Ctrl+\`, `Ctrl+]`, `Ctrl+^`, `Ctrl+_`, `Alt+[` and `Alt+O` arrive as keys (they were dropped up to 0.0.4).
+
+**Ctrl+J as its own key.** A terminal in raw mode sends byte 13 for Enter and byte 10 for Ctrl+J, so they can be told apart, and QEdit / WordStar / JOE style editors use Ctrl+J (QEdit: go to line). Set `TuiCtrlJIsKey := True` once, before the terminal is opened, and byte 10 arrives as the key Ctrl+J (`kkChar`, `Ch = 'j'`, `kmCtrl`) while Enter stays byte 13; `TuiParseKey('Ctrl+J')` then gives that key too, so a key file can bind it. (One parser can also be set by hand: `Parser.CtrlJIsKey`.) The default is `False`: byte 10 is Enter, as before. Cautions: text pasted into a terminal without bracketed paste, and scripted input (`expect`, `tmux send-keys`, a pipe), use byte 10 for a new line, and the Windows console has no separate Ctrl+J. Over SSH and in GNU screen the two bytes stay separate (checked).
 `Ctrl+Enter`, `Ctrl+Tab` and `Ctrl+Backspace` are told apart only by terminals that send the CSI u form (kitty and others); mktui does not ask a terminal for it yet,
 so on most terminals they arrive as Enter, Tab and Backspace. Keypad keys come as the characters typed.
 

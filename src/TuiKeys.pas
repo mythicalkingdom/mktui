@@ -46,6 +46,7 @@ Type
     End;
 
   TTuiKeyParser = Object
+    CtrlJIsKey: Boolean;                {byte 10 (what Ctrl+J sends) is the key Ctrl+J (kkChar 'j', kmCtrl) and not Enter; Init takes it from TuiCtrlJIsKey.  Enter is byte 13 either way}
     Buf: String;
     InPaste: Boolean;
     PasteText: String;
@@ -55,6 +56,10 @@ Type
     Function  Pending: Boolean;                                  {bytes are held (the start of a sequence)}
     End;
 
+
+Var
+  TuiCtrlJIsKey: Boolean = False;       {set it once, before the terminal is opened: a program with its own Ctrl+J command (go to line, WordStar / QEdit / JOE style) says True.  Default False: LF is Enter, as before.
+                                         A terminal in raw mode sends 13 for Enter and 10 for Ctrl+J; text pasted without bracketed paste and scripted input also use 10.  Windows has no separate Ctrl+J}
 
 Implementation
 
@@ -67,6 +72,7 @@ Const
 
 Procedure TTuiKeyParser.Init;
   Begin
+  CtrlJIsKey := TuiCtrlJIsKey;
   Buf := '';
   InPaste := False;
   PasteText := '';
@@ -410,7 +416,12 @@ Function TTuiKeyParser.Next(Var K: TTuiKey; AtEnd: Boolean): Boolean;
     Exit;
     End;
   Case B Of
-    13, 10: Begin K.Kind := kkKey; K.Code := kEnter; End;
+    13: Begin K.Kind := kkKey; K.Code := kEnter; End;
+    10:
+      If CtrlJIsKey Then
+        Begin K.Kind := kkChar; K.Ch := Ord('j'); K.Mods := kmCtrl; End
+      Else
+        Begin K.Kind := kkKey; K.Code := kEnter; End;
     9: Begin K.Kind := kkKey; K.Code := kTab; End;
     8, 127: Begin K.Kind := kkKey; K.Code := kBack; End;
     0: Begin K.Kind := kkChar; K.Ch := 32; K.Mods := kmCtrl; End;
