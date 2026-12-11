@@ -620,6 +620,51 @@ While Not Done Do
 
 ---
 
+### Key names and a table of commands (`TuiKeyMap`)
+
+A long `Case` of `Ord('s')` and `kmCtrl` tests works for a small program. For a larger one, give each command a number and keep the keys in a table: one table then
+serves the key handler, the shortcut text in your menus, a help screen and a user's own key file.
+
+```pascal
+Uses TuiKeys, TuiKeyMap;
+
+Const cmSave = 10; cmQuit = 11; cmMenu = 12;
+
+Keys := TTuiBindings.Create;
+Keys.Add('Ctrl+S', cmSave, 'save', 'Save the file');     { key text, command, a name (for a key file), a line of help }
+Keys.Add('Ctrl+Q', cmQuit, 'quit');
+Keys.Add('F10',    cmMenu, 'menu');
+Keys.Add('Alt+M',  cmMenu);                              { a second key for the same command }
+
+{ in the key loop }
+Case Keys.Find(K) Of                                     { the command, or -1 when the key is not bound }
+  cmSave: Save;
+  cmQuit: Done := True;
+  cmMenu: DoMenu;
+End;
+
+{ the shortcut text for a menu line }
+Item := 'Save' + #9 + Keys.KeyText(cmSave);              { 'Ctrl+S' ; KeysText gives them all: 'F10, Alt+M' }
+```
+
+| Call | What it does |
+|---|---|
+| `TuiKeyName(K)` | the text of a key: `Ctrl+S`, `Alt+X`, `Shift+F2`, `Ctrl+Alt+Shift+Left`, `Enter`, `Space`, `a` (`''` for a mouse event) |
+| `TuiParseKey(Text, K)` | the reverse; case and the order of `Ctrl+`, `Alt+`, `Shift+` do not matter; `^S`, `Delete`, `Insert`, `PageUp`, `PageDown`, `Return`, `Escape`, `BS` are accepted. `False` for nonsense |
+| `TuiKeyEqual(A, B)` | the same binding? A letter with Ctrl or Alt matches in either case (`Alt+x` = `Alt+X`); a plain letter keeps its case; Shift is not told apart on such a character |
+| `Add(Text, Id, Name, Help)` | bind a key; `False` (nothing added) if the text is not a key or the key is bound already. `Id` is yours (0 is fine); `-1` means "not bound" in `Find` |
+| `AddKey(K, Id, ...)` | the same with a key you already have |
+| `Find(K)` | the command of a key, `-1` if none |
+| `KeyText(Id)`, `KeysText(Id)` | the first key, or all of them (`F10, Alt+M`), as text for menus and help; `''` if none |
+| `IdOf(Name)` | the command with that name (case does not matter) |
+| `Rebind(Id, 'F2, Ctrl+Alt+S')` | replace the keys of a command; `False` and **nothing changed** if a key is bad, repeated, or another command's. A comma as a key: `','`, `'Alt+,'` |
+| `RebindName(Name, Text)` | the same by name |
+| `Load(Lines)` | a user's key file as lines `name = Ctrl+S, F2` (`#` starts a comment); returns how many lines were **not** used (unknown name, bad or taken key). Read the file with `TuiConf` or your own code, call `Load` after your defaults |
+| `Remove(Id)`, `Count`, `Items` | the table itself (`Items[i].Key / Id / Name / Help`) for a help screen |
+
+A user's key file overriding the defaults is then: `Keys.Load(Lines)`; the menus built afterwards show the new keys because their text comes from `KeyText`.
+Keys that depend on the program's state (a block mode that has its own keys, text entry) stay in your code: look the table up only where it applies.
+
 ## 8. Drawing your own screen
 
 When your program draws its own base layer (a canvas, a list, a status line), draw into the frame and let `Flush` write it.
@@ -758,6 +803,7 @@ Ui := TTuiUi.Create(S, @DrawBase);                       { or Nil }
 
 Ui.Menu(Title, [items], Sel)             -> index | -1
 Ui.MenuTwo(Title, [cats], ['g|id|label|keys'], Cat, Sel) -> id | -1
+TuiParseKey / TuiKeyName / TuiKeyEqual, TTuiBindings (Add, Find, KeyText, Rebind, Load)   - key names and a key to command table
 Ui.Input(Title, Text, MaxChars)          -> Boolean (Text changed on True)
 Ui.Ask(Question, 'YN', 'Y')              -> 'Y' | 'N' | #27
 Ui.YesNo(Question, Default)              -> Boolean (Esc = False)

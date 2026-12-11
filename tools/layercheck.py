@@ -18,6 +18,7 @@ LAYERS = {
     'tuisgr': 2,
     'tuikeys': 2,
     'tuiterm': 3,
+    'tuikeymap': 3,
     'tuiscreen': 4,
     'tuitheme': 5,
     'tuiedit': 6,
