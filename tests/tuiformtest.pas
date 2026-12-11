@@ -117,6 +117,8 @@ begin
   Basic.AddNumber('~A~ge', 42, 1, 120, 'years');
   Basic.AddYesNo('~L~oud', False, 'shout');
   Basic.AddChoice('~M~ode', ['one', 'two', 'three'], 0, 0, 'which');
+  Basic.EnterMoves := False;               { most checks are of the classic keys: Enter accepts, Esc cancels at once }
+  Basic.ConfirmCancel := False;
 end;
 
 var
@@ -180,6 +182,7 @@ begin
 
   { ---------------------------------------------------------------- tab order }
   F := TTuiForm.Create('Order');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddLabel('a label');
   F.AddString('one', 'a', 5, '');
   F.AddString('off', 'b', 5, '');
@@ -236,12 +239,14 @@ begin
   Check('number: a minus sign is not allowed when the range has no negatives', F.Focus = 2, F.Focus);
   Finish; F.Free;
   F := TTuiForm.Create('Neg');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddNumber('t', 0, -50, 50, '');
   Start(KCtrlU + '-12' + KEnter, 80, 24);
   Ok := F.Run(Ui);
   Check('number: a negative number', Ok and (F.Fields[0].Value = -12), F.Fields[0].Value);
   Finish; F.Free;
   F := TTuiForm.Create('Zero');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddNumber('id', 5, 0, 999, '');
   F.Fields[0].Digits := 3;
   Start(Esc, 80, 24);
@@ -302,12 +307,14 @@ begin
   Check('choice: Left from the first name goes round to the last', Ok and (F.Fields[3].Value = 2), F.Fields[3].Value);
   Finish; F.Free;
   F := TTuiForm.Create('c');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddChoice('n', ['a', 'b', 'c'], 10, 10, '');
   Start('+' + '+' + '-' + KEnter, 80, 24);
   Ok := F.Run(Ui);
   Check('choice: the values start at First (10), + steps, - steps back', Ok and (F.Fields[0].Value = 11), F.Fields[0].Value);
   Finish; F.Free;
   F := TTuiForm.Create('hex');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddHex('h', $1F, 4, '');
   F.AddChar('c', 'x', '');
   Start(KCtrlU + 'ffg' + KTab + 'Q' + 'Z' + KEnter, 80, 24);
@@ -316,6 +323,7 @@ begin
   Check('char: a new character replaces the old one', F.Fields[1].Text = 'Z', F.Fields[1].Text);
   Finish; F.Free;
   F := TTuiForm.Create('hex');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddHex('h', $1F, 4, '');
   Start(Esc, 80, 24);
   F.Run(Ui);
@@ -324,6 +332,7 @@ begin
 
   { ---------------------------------------------------------------- hidden }
   F := TTuiForm.Create('pw');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.AddString('Password', 'secret', 20, '');
   F.AddString('Other', 'x', 5, '');
   F.Fields[0].Hidden := True;
@@ -409,6 +418,7 @@ begin
 
   { ---------------------------------------------------------------- sizes, scrolling }
   F := TTuiForm.Create('Long');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   for I := 1 to 60 do F.AddString('Field ' + IntToStr(I), 'v' + IntToStr(I), 10, '');
   Start(Esc, 80, 12);
   F.Run(Ui);
@@ -436,6 +446,7 @@ begin
   Check('scroll: and back, not past the top', RowOf('Field 1 ') >= 0, Screen);
   Finish; F.Free;
   F := TTuiForm.Create('Two columns');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   for I := 1 to 16 do F.AddString('F' + IntToStr(I), 'v', 4, '');
   Start(Esc, 80, 14);
   F.Run(Ui);
@@ -454,6 +465,7 @@ begin
 
   { ---------------------------------------------------------------- placed fields }
   F := TTuiForm.Create('Placed');
+  F.EnterMoves := False; F.ConfirmCancel := False;
   F.WinW := 50;
   F.AddString('First', 'abc', 8, '');
   F.AddString('Second', 'def', 8, '');
@@ -472,6 +484,58 @@ begin
   Start(KTab + KCtrlU + '0' + KTab + KCtrlU + '5' + KTab + Esc, 80, 24);
   F.Run(Ui);
   Check('recover: after fixing the value the focus moves on', F.Focus = 2, F.Focus);
+  Finish; F.Free;
+
+  { ---------------------------------------------------------------- EnterMoves, ConfirmCancel }
+  F := TTuiForm.Create('Defaults');
+  Check('the defaults: EnterMoves and ConfirmCancel are True', F.EnterMoves and F.ConfirmCancel);
+  F.Free;
+  F := Basic;
+  Start(KCtrlU + 'Zed' + KEnter + Esc, 80, 24);
+  Ok := F.Run(Ui);
+  Check('EnterMoves False: Enter in a field accepts the form', Ok and (F.Fields[0].Text = 'Zed'), F.Fields[0].Text);
+  Finish; F.Free;
+  F := Basic;
+  F.EnterMoves := True;
+  Start(KCtrlU + 'Zed' + KEnter + Esc, 80, 24);
+  Ok := F.Run(Ui);
+  Check('EnterMoves: Enter goes to the next field, the form stays open', (not Ok) and (F.Focus = 1), F.Focus);
+  Finish; F.Free;
+  F := Basic;
+  F.EnterMoves := True;
+  Start(KCtrlU + 'Zed' + KEnter + KEnter + KEnter + KEnter + KEnter, 80, 24);
+  Ok := F.Run(Ui);
+  Check('EnterMoves: Enter on the last field goes to OK, the next Enter accepts', Ok and (F.Fields[0].Text = 'Zed'), F.Fields[0].Text);
+  Finish; F.Free;
+  F := Basic;
+  F.EnterMoves := True;
+  Start(KCtrlU + 'Zed' + KTab + #19, 80, 24);
+  Ok := F.Run(Ui);
+  Check('EnterMoves: Ctrl+S accepts from a field', Ok and (F.Fields[0].Text = 'Zed'), F.Fields[0].Text);
+  Finish; F.Free;
+  F := Basic;
+  F.EnterMoves := True;
+  Start(KCtrlU + 'Zed' + Esc + '[21~', 80, 24);
+  Ok := F.Run(Ui);
+  Check('EnterMoves: F10 accepts from a field', Ok and (F.Fields[0].Text = 'Zed'), F.Fields[0].Text);
+  Finish; F.Free;
+  F := Basic;
+  F.ConfirmCancel := True;
+  Start(Esc, 80, 24);
+  Ok := F.Run(Ui);
+  Check('ConfirmCancel: an untouched form closes with one Esc', not Ok);
+  Finish; F.Free;
+  F := Basic;
+  F.ConfirmCancel := True;
+  Start('x' + Esc + 'n' + KCtrlU + 'Q' + Esc + 'y', 80, 24);
+  Ok := F.Run(Ui);
+  Check('ConfirmCancel: N keeps the form open, Y discards the changes', (not Ok) and (F.Fields[0].Text = 'Ann') and (Pos('Discard', Screen) = 0), F.Fields[0].Text);
+  Finish; F.Free;
+  F := Basic;
+  F.ConfirmCancel := True;
+  Start(KTab + KTab + ' ' + Esc + 'y', 80, 24);
+  Ok := F.Run(Ui);
+  Check('ConfirmCancel: a changed yes/no counts as a change', not Ok);
   Finish; F.Free;
 
   writeln('failures: ', Fails);

@@ -57,6 +57,8 @@ Type
     Focus: Integer;                     {the field that has the focus (where Run starts, and where it ended)}
     WinW: Integer;                      {with Place(): the width of the window; 0 = by the fields}
     OKCaption, CancelCaption: String;
+    EnterMoves: Boolean;                {Enter goes to the next field (on OK it accepts, on Cancel it cancels); Ctrl+S and F10 accept from any field.  Default True; False: Enter accepts the form from any field}
+    ConfirmCancel: Boolean;             {Esc and Cancel ask 'Discard the changes?' when a value was changed (an untouched form closes at once).  Default True}
     Ui: TTuiUi;                         {set by Run: for the procedures of the fields (they may open widgets)}
     Constructor Create(Const ATitle: String);
     Destructor Destroy; Override;
@@ -122,6 +124,8 @@ Constructor TTuiForm.Create(Const ATitle: String);
   Focus := 0;
   OKCaption := 'OK';
   CancelCaption := 'Cancel';
+  EnterMoves := True;
+  ConfirmCancel := True;
   Editing := -1;
   End;
 
@@ -767,6 +771,44 @@ Function TTuiForm.Run(AUi: TTuiUi): Boolean;
     Hot: LongWord;
 
 
+  Function Changed: Boolean;                        {a value differs from what Run started with (the text being edited counts)}
+    Var
+      Q: Integer;
+      T: String;
+      V: Int64;
+      F: TTuiField;
+    Begin
+    Changed := False;
+    For Q := 0 To N - 1 Do
+      Begin
+      F := Fields[Q];
+      If (Editing = Q) And Assigned(Edit) Then
+        Begin
+        T := Edit.Text;
+        If F.Kind In [tfString, tfChar] Then
+          F.Text := T
+        Else If (F.Kind = tfNumber) And TryStrToInt64(T, V) Then
+          F.Value := V
+        Else If (F.Kind = tfHex) And (T <> '') And TryStrToInt64('$' + T, V) Then
+          F.Value := V;
+        End;
+      If (F.Text <> Saved[Q].Text) Or (F.Value <> Saved[Q].Value) Then
+        Begin
+        Changed := True;
+        Exit;
+        End;
+      End;
+    End;
+
+
+  Function Discard: Boolean;                        {Esc or Cancel: may the form close without its changes?}
+    Begin
+    Discard := True;
+    If ConfirmCancel And Changed Then
+      Discard := Ui.Ask('Discard the changes? (Y/N)', 'YN', 'N') = 'Y';
+    End;
+
+
   Function TryAccept: Boolean;
     Var
       Q: Integer;
@@ -832,7 +874,7 @@ Function TTuiForm.Run(AUi: TTuiUi): Boolean;
     If Not Fits Then
       Begin
       If (K.Kind = kkKey) And (K.Code = kEsc) Then
-        Done := True;
+        Done := Discard;
       Continue;
       End;
     If K.Kind = kkResize Then
@@ -863,7 +905,7 @@ Function TTuiForm.Run(AUi: TTuiUi): Boolean;
             If TryAccept Then Begin Accepted := True; Done := True; End;
             End
           Else If Hit = N + 1 Then
-            Done := True
+            Done := Discard
           Else If Hit >= 0 Then
             Begin
             FocusTo(Hit);
@@ -877,12 +919,17 @@ Function TTuiForm.Run(AUi: TTuiUi): Boolean;
         End;
       kkKey:
         Case K.Code Of
-          kEsc: Done := True;
+          kEsc: Done := Discard;
+          kF10:
+            If EnterMoves And TryAccept Then
+              Begin Accepted := True; Done := True; End;
           kEnter:
             If Focus = N + 1 Then
-              Done := True
+              Done := Discard
             Else If (Focus <= High(Fields)) And (Fields[Focus].Kind = tfButton) Then
               Press(Focus)
+            Else If EnterMoves And (Focus <= High(Fields)) Then
+              MoveFocus(1)
             Else If TryAccept Then
               Begin Accepted := True; Done := True; End;
           kTab:
@@ -920,6 +967,11 @@ Function TTuiForm.Run(AUi: TTuiUi): Boolean;
               If (Focus = I) And (Fields[I].Kind = tfButton) Then Press(I);
               Break;
               End;
+          End
+        Else If EnterMoves And (K.Mods = kmCtrl) And ((K.Ch = Ord('s')) Or (K.Ch = Ord('S'))) Then
+          Begin
+          If TryAccept Then
+            Begin Accepted := True; Done := True; End;
           End
         Else If Assigned(Edit) Then
           Begin

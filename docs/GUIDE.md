@@ -190,7 +190,7 @@ End;
 * A caption marks its **hot key** with `~ ~` (`'~N~ame'` shows *Name* with the N underlined; **Alt+N** jumps to that field).
 * `Add...` returns the **index** of the field; keep it, or count (`Fields[0]` is the first one you added).
 * Values live in the field record: **`Text`** for strings and characters, **`Value`** (an `Int64`) for numbers, hex, yes/no (0 or 1) and choices.
-* The user moves with **Tab / Shift-Tab** or **Up / Down**, **Enter** accepts the form (it is the OK button; every field is checked first), **Esc** cancels.
+* The user moves with **Tab / Shift-Tab** or **Up / Down**, **Enter** goes to the next field (on the OK button it accepts; **Ctrl+S** and **F10** accept from any field; every field is checked first), **Esc** cancels (it asks first when a value was changed; see `EnterMoves` and `ConfirmCancel` below).
 * A field is **checked when the focus leaves it**, and all of them when the user chooses OK. A bad value keeps the focus in its field and shows the reason in
   the line above the buttons until the next key. A number out of range, or one that is empty, is refused; your own rule is a `Check` function (below).
 
@@ -255,6 +255,8 @@ F.Fields[0].Check := @CheckName;
 
 * `F.Focus` is the field that has the focus: set it before `Run` to start elsewhere; after `Run` it is where the user ended.
 * `F.OKCaption` and `F.CancelCaption` rename the buttons (they may have `~ ~` hot keys too).
+* `F.EnterMoves` (default `True`): Enter goes to the next field (on **OK** it accepts, on **Cancel** it cancels) instead of accepting the form from any field; Ctrl+S and F10 accept from anywhere. A long form is no longer closed by an Enter meant to finish one field. Default `True` (set it `False` for the old behaviour: Enter accepts the form from any field).
+* `F.ConfirmCancel` (default `True`): Esc or Cancel asks "Discard the changes? (Y/N)" when a value (or the text being typed) differs from what the form started with; an untouched form closes at once. Default `True` (set it `False` for the old behaviour: Enter accepts the form from any field).
 * The Hint, Error and Hotkey colours are the theme roles `Hint`, `Error` (white on red) and `Hotkey`; fields use `Field` and `FieldFocus`; a dimmed field `Disabled`.
 * A **button** does not close the form: its procedure runs, may change other fields (`Form.Fields[0].Text := ...`) or open widgets with `Form.Ui`, and the form is drawn again.
 

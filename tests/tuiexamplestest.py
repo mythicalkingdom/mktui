@@ -108,7 +108,7 @@ check('app: Loud is checked', '[x]' in s.screen(), s.screen())
 s.send('\t' + '\x1bOQ')                   # F2 on the colour field: the picker
 check('app: F2 opens the colour picker', 'Title bar colour' in s.screen(), s.screen())
 s.send('\x1b')                           # leave the picker
-s.send(ENTER)                             # OK
+s.send('\x13')                           # Ctrl+S: OK (Enter only moves to the next field)
 check('app: the settings were saved', os.path.isfile(conf) and 'name=Bob' in open(conf).read() and 'loud=1' in open(conf).read(), open(conf).read() if os.path.isfile(conf) else 'no file')
 s.send('\x1b[A' + ENTER)                 # the menu keeps its place: up to Greeting
 check('app: a loud greeting', 'HELLO, BOB!' in s.screen(), s.screen())
@@ -144,7 +144,7 @@ s.send('\x1bo')                            # Alt+O
 check('bar: Alt+O opens Options (the check mark is there)', 'Settings ...' in s.screen() and '\u2713' in s.screen(), s.screen())
 s.send('s')
 check('bar: S chooses Settings: the form opens', 'Shown on the main screen' in s.screen() and 'Title' in s.screen(), s.screen())
-s.send('\x15' + 'Notes' + ENTER)
+s.send('\x15' + 'Notes' + '\x13')
 check('bar: the form changed the title', 'Title: Notes' in s.screen(), s.screen())
 s.send('\x1bo' + 'w')
 check('bar: Alt+O W toggles word wrap', 'Word wrap is off' in s.screen(), s.screen())
