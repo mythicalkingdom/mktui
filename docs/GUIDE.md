@@ -140,6 +140,7 @@ Read `tuiapp.pas` top to bottom; it is about 200 lines.
 | `TTuiList` | `TuiList` | a scrolling list or table of any length: pick one, edit them one after another, mark several. The program supplies the text of a row or cell on request. |
 | `TuiPickAttr` | `TuiAttr` | the colour picker for a DOS attribute byte (16 x 8). |
 | `TTuiEdit` | `TuiEdit` | the line editor inside `Input` and the form's fields (use it for a field of your own). |
+| `TTuiMemo` | `TuiMemo` | a multi-line text editor engine (lines of bytes, cursor, selection, undo, word wrap, quoting, find and replace, load and save); the program draws it and maps the keys. |
 | `Theme` | `TuiTheme` | the colours every widget uses; one global record, restylable by the user. |
 | `TTuiConf` | `TuiConf` | a `key=value` settings file in the right place for the system. |
 | `TuiChooseFile` | `TuiFiles` | a file chooser built on `Menu`. |

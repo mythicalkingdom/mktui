@@ -14,6 +14,7 @@ rtl = os.path.join(rtl, 'src') if not rtl.endswith('src') else rtl
 # layer of each mktui unit: 1 = TuiCell, TuiSgr ... 5 = TuiForm ... (see HANDOFF / PLAN.md); add a unit here when it is created
 LAYERS = {
     'tuiver': 1,
+    'tuimemo': 1,
     'tuicell': 1,
     'tuisgr': 2,
     'tuikeys': 2,
