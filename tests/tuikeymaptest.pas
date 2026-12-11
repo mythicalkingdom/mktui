@@ -64,6 +64,28 @@ Begin
   Check('parse: nonsense is refused', (Not TuiParseKey('', K)) and (Not TuiParseKey('Ctrl+', K)) and (Not TuiParseKey('Hyper+X', K)) and (Not TuiParseKey('ab', K)) and (Not TuiParseKey('Ctrl+Foo', K)));
   Check('name: a mouse event has no name', TuiKeyName(Typed(#27'[<0;5;5M')) = '');
 
+  Check('canonical: Ctrl+I is Tab, Ctrl+M and Ctrl+J are Enter, Ctrl+H is Backspace, Ctrl+[ is Esc, Ctrl+@ is Ctrl+Space',
+        (Round('Ctrl+I') = 'Tab') and (Round('^m') = 'Enter') and (Round('Ctrl+J') = 'Enter') and (Round('Ctrl+H') = 'Backspace') and (Round('Ctrl+[') = 'Esc') and (Round('Ctrl+@') = 'Ctrl+Space'), Round('Ctrl+@'));
+  Check('canonical: with Alt kept (Ctrl+Alt+M is Alt+Enter)', Round('Ctrl+Alt+M') = 'Alt+Enter', Round('Ctrl+Alt+M'));
+  Check('canonical: the bytes of a terminal match them', TuiKeyEqual(Typed(#9), Parse('Ctrl+I')) and TuiKeyEqual(Typed(#13), Parse('Ctrl+M')) and TuiKeyEqual(Typed(#10), Parse('Ctrl+J')) and
+        TuiKeyEqual(Typed(#8), Parse('Ctrl+H')) and TuiKeyEqual(Typed(#0), Parse('Ctrl+@')) and TuiKeyEqual(Typed(#27#13), Parse('Ctrl+Alt+M')));
+  Check('keys: Ctrl+\ ] ^ _ (bytes 1C..1F) arrive (they were dropped)',
+        TuiKeyEqual(Typed(#$1C), Parse('Ctrl+\')) and TuiKeyEqual(Typed(#$1D), Parse('Ctrl+]')) and TuiKeyEqual(Typed(#$1E), Parse('Ctrl+^')) and TuiKeyEqual(Typed(#$1F), Parse('Ctrl+_')) and
+        (TuiKeyName(Typed(#$1D)) = 'Ctrl+]'), TuiKeyName(Typed(#$1D)));
+  Check('keys: Alt+] and Alt+\ (ESC and a byte 1D / 5D)', TuiKeyEqual(Typed(#27']'), Parse('Alt+]')) and TuiKeyEqual(Typed(#27#$1D), Parse('Ctrl+Alt+]')));
+  Check('keys: Alt+[ and Alt+O (ESC [ and ESC O with nothing after) arrive (they were dropped)', TuiKeyEqual(Typed(#27'['), Parse('Alt+[')) and TuiKeyEqual(Typed(#27'O'), Parse('Alt+O')), TuiKeyName(Typed(#27'[')));
+  Check('keys: ESC [ A is still the Up arrow, ESC O P still F1', TuiKeyEqual(Typed(#27'[A'), Parse('Up')) and TuiKeyEqual(Typed(#27'OP'), Parse('F1')));
+  Check('keys: Alt+F1..F12, Shift+F1..F12, Ctrl+Shift+F1, Ctrl+Alt+F8 (a table of the xterm forms)',
+        TuiKeyEqual(Typed(#27'[1;3P'), Parse('Alt+F1')) and TuiKeyEqual(Typed(#27'[15;3~'), Parse('Alt+F5')) and TuiKeyEqual(Typed(#27'[24;3~'), Parse('Alt+F12')) and
+        TuiKeyEqual(Typed(#27'[1;2P'), Parse('Shift+F1')) and TuiKeyEqual(Typed(#27'[24;2~'), Parse('Shift+F12')) and TuiKeyEqual(Typed(#27'[1;6P'), Parse('Ctrl+Shift+F1')) and
+        TuiKeyEqual(Typed(#27'[19;7~'), Parse('Ctrl+Alt+F8')));
+  Check('keys: Ctrl + arrows, Home, End, PgUp, PgDn; Alt+Left; Shift / Ctrl + Ins / Del',
+        TuiKeyEqual(Typed(#27'[1;5A'), Parse('Ctrl+Up')) and TuiKeyEqual(Typed(#27'[1;5D'), Parse('Ctrl+Left')) and TuiKeyEqual(Typed(#27'[1;5H'), Parse('Ctrl+Home')) and TuiKeyEqual(Typed(#27'[1;5F'), Parse('Ctrl+End')) and
+        TuiKeyEqual(Typed(#27'[5;5~'), Parse('Ctrl+PgUp')) and TuiKeyEqual(Typed(#27'[6;5~'), Parse('Ctrl+PgDn')) and TuiKeyEqual(Typed(#27'[1;3D'), Parse('Alt+Left')) and
+        TuiKeyEqual(Typed(#27'[2;2~'), Parse('Shift+Ins')) and TuiKeyEqual(Typed(#27'[3;2~'), Parse('Shift+Del')) and TuiKeyEqual(Typed(#27'[2;5~'), Parse('Ctrl+Ins')) and TuiKeyEqual(Typed(#27'[3;5~'), Parse('Ctrl+Del')));
+  Check('keys: Ctrl+Enter, Ctrl+Tab, Ctrl+Backspace in the CSI u form (what a terminal with the kitty protocol sends)',
+        TuiKeyEqual(Typed(#27'[13;5u'), Parse('Ctrl+Enter')) and TuiKeyEqual(Typed(#27'[9;5u'), Parse('Ctrl+Tab')) and TuiKeyEqual(Typed(#27'[127;5u'), Parse('Ctrl+Backspace')));
+
   { what the terminal gives matches what the text says }
   Check('equal: the byte for Ctrl+S matches "Ctrl+S"', TuiKeyEqual(Typed(#19), Parse('Ctrl+S')), TuiKeyName(Typed(#19)));
   Check('equal: Alt+x (ESC x) matches "Alt+X"', TuiKeyEqual(Typed(#27'x'), Parse('Alt+X')), TuiKeyName(Typed(#27'x')));

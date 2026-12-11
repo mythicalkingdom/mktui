@@ -55,12 +55,17 @@ Type
     KeyCol: Integer;                    {the column that type-ahead looks at (0 = the first)}
     SortCol: Integer;                   {the column that is sorted, -1 = none: its caption shows an arrow}
     SortDesc: Boolean;
+    Filter: Boolean;                    {type to filter: typed characters build FilterText (shown on the first line); only the items that contain every word of it are listed}
+    FilterText: String;                 {the text now typed (set it before Run to start filtered)}
+    GetFilterText: TTuiItemText;        {the text an item is searched in (nil: its text, a table row: all its cells)}
     OnHeader: TTuiItemProc;             {a click on a caption (Index = the column): the program sorts and the list is drawn again}
     Constructor Create(Const ATitle: String; AMode: TTuiListMode; ACount: Integer; AGetText: TTuiItemText);
     Function  AddColumn(Const ACaption: String; AWidth: Integer = 0; AAlign: TTuiAlign = taLeft): Integer;
     Function  Run(Ui: TTuiUi): Boolean;        {lmPick: an item was chosen; lmMark: OK; lmRun: always True}
     Private
     Top, HLeft: Integer;
+    Map: Array Of Integer;              {a filter: the real item of each line shown}
+    MapFor: String;
     Typed: String;
     TypedAt: QWord;
     Function  ItemText(I: Integer): String;
@@ -168,6 +173,33 @@ Function PadAlign(Const T: String; Cols: Integer; A: TTuiAlign): String;
   End;
 
 
+Function FoldCode(U: LongWord): LongWord;      {lower case of the common alphabets: ASCII, Latin-1, Latin Extended-A, Greek, Cyrillic}
+  Begin
+  FoldCode := U;
+  If (U >= $41) And (U <= $5A) Then FoldCode := U + 32
+  Else If (U >= $C0) And (U <= $DE) And (U <> $D7) Then FoldCode := U + 32
+  Else If ((U >= $100) And (U <= $137)) Or ((U >= $14A) And (U <= $177)) Then
+    Begin If U And 1 = 0 Then FoldCode := U + 1; End
+  Else If ((U >= $139) And (U <= $148)) Or ((U >= $179) And (U <= $17E)) Then
+    Begin If U And 1 = 1 Then FoldCode := U + 1; End
+  Else If U = $178 Then FoldCode := $FF
+  Else If (U >= $391) And (U <= $3A9) And (U <> $3A2) Then FoldCode := U + 32
+  Else If (U >= $410) And (U <= $42F) Then FoldCode := U + 32
+  Else If (U >= $400) And (U <= $40F) Then FoldCode := U + 80;
+  End;
+
+
+Function FoldText(Const T: String): String;
+  Var
+    I: Integer;
+  Begin
+  FoldText := '';
+  I := 1;
+  While I <= Length(T) Do
+    FoldText := FoldText + TuiEncode(FoldCode(TuiDecode(T, I)));
+  End;
+
+
 Function TTuiList.Run(Ui: TTuiUi): Boolean;
   Var
     S: TTuiScreen;
@@ -180,6 +212,8 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
     Done, Small: Boolean;
     Now: QWord;
     Ch: String;
+    VN, VS, FRow, YH: Integer;
+    Filtered: Boolean;
 
   Procedure SetCount;
     Begin
@@ -190,11 +224,129 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
       End;
     If Sel >= Count Then Sel := Count - 1;
     If Sel < 0 Then Sel := 0;
+    MapFor := #1;                                            {Count may have changed: the filter is made again}
+    End;
+
+  Function RealOf(P: Integer): Integer;
+    Begin
+    If Filtered And (P >= 0) And (P < Length(Map)) Then RealOf := Map[P] Else RealOf := P;
+    End;
+
+  Function PosOf(R: Integer): Integer;                       {the line of a real item (-1: not shown)}
+    Var
+      N: Integer;
+    Begin
+    If Not Filtered Then
+      Begin
+      PosOf := R;
+      Exit;
+      End;
+    PosOf := -1;
+    For N := 0 To High(Map) Do
+      If Map[N] = R Then
+        Begin
+        PosOf := N;
+        Exit;
+        End;
+    End;
+
+  Function SearchText(Index: Integer): String;
+    Var
+      N: Integer;
+    Begin
+    If Assigned(GetFilterText) Then
+      SearchText := GetFilterText(Index)
+    Else If (Length(Columns) > 0) And Assigned(GetCell) Then
+      Begin
+      SearchText := '';
+      For N := 0 To High(Columns) Do
+        SearchText := SearchText + GetCell(Index, N) + ' ';
+      End
+    Else
+      SearchText := ItemText(Index);
+    End;
+
+  Procedure Refilter;
+    Var
+      Words: Array Of String;
+      Old: Array Of Integer;
+      Src, N, A, B, P: Integer;
+      Hay, Fold, Cur: String;
+      Ok, Narrow: Boolean;
+    Begin
+    Filtered := Filter And (FilterText <> '');
+    If Not Filtered Then
+      Begin
+      VN := Count;
+      MapFor := '';
+      Exit;
+      End;
+    If MapFor = FilterText Then
+      Begin
+      VN := Length(Map);
+      Exit;
+      End;
+    Narrow := (MapFor <> '') And (MapFor <> #1) And (Length(FilterText) > Length(MapFor)) And (Copy(FilterText, 1, Length(MapFor)) = MapFor);
+    If Narrow Then
+      Old := Copy(Map, 0, Length(Map));
+    Fold := FoldText(FilterText);
+    SetLength(Words, 0);
+    Cur := '';
+    For N := 1 To Length(Fold) + 1 Do
+      If (N > Length(Fold)) Or (Fold[N] = ' ') Then
+        Begin
+        If Cur <> '' Then
+          Begin
+          SetLength(Words, Length(Words) + 1);
+          Words[High(Words)] := Cur;
+          Cur := '';
+          End;
+        End
+      Else
+        Cur := Cur + Fold[N];
+    SetLength(Map, 0);
+    If Narrow Then Src := Length(Old) Else Src := Count;
+    For N := 0 To Src - 1 Do
+      Begin
+      If Narrow Then P := Old[N] Else P := N;
+      Hay := FoldText(SearchText(P));
+      Ok := True;
+      For A := 0 To High(Words) Do
+        If Pos(Words[A], Hay) = 0 Then
+          Begin
+          Ok := False;
+          Break;
+          End;
+      If Ok Then
+        Begin
+        B := Length(Map);
+        SetLength(Map, B + 1);
+        Map[B] := P;
+        End;
+      End;
+    MapFor := FilterText;
+    VN := Length(Map);
+    End;
+
+  Procedure Move(P: Integer);
+    Begin
+    If P > VN - 1 Then P := VN - 1;
+    If P < 0 Then P := 0;
+    VS := P;
+    If VN > 0 Then Sel := RealOf(P);
+    End;
+
+  Procedure Narrowed;                                        {the filter text changed: the bar stays on its item if it is still shown, else the first}
+    Begin
+    Refilter;
+    VS := PosOf(Sel);
+    If VS < 0 Then Move(0);
+    Top := 0;
     End;
 
   Procedure Activate;
     Begin
-    If Count = 0 Then
+    If VN = 0 Then
       Exit;
     Case Mode Of
       lmPick: Begin Run := True; Done := True; End;
@@ -236,10 +388,20 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
   Typed := '';
   HLeft := 0;
   If Length(Columns) > 0 Then Hdr := 2 Else Hdr := 0;
+  If Filter Then FRow := 1 Else FRow := 0;
+  MapFor := #1;
+  Filtered := False;
+  Refilter;
+  VS := PosOf(Sel);
+  If VS < 0 Then Move(0);
   While Not Done Do
     Begin
+    Refilter;
+    VS := PosOf(Sel);
+    If VS < 0 Then
+      Move(0);
     Ui.Draw;
-    Small := Ui.TooSmall(18, 7 + Hdr);
+    Small := Ui.TooSmall(18, 7 + Hdr + FRow);
     If Small Then
       Begin
       S.Flush;
@@ -250,9 +412,9 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
     F := Footer;
     If F = '' Then
       Case Mode Of
-        lmPick: F := 'Enter choose   Esc cancel';
-        lmRun: F := 'Enter edit   Esc close';
-        lmMark: F := 'Space mark   Enter ok   Esc cancel';
+        lmPick: If Filter Then F := 'Type to filter   Enter choose   Esc clear, cancel' Else F := 'Enter choose   Esc cancel';
+        lmRun: If Filter Then F := 'Type to filter   Enter run   Esc clear, close' Else F := 'Enter edit   Esc close';
+        lmMark: If Filter Then F := 'Type to filter   Space mark   Enter ok   Esc clear, cancel' Else F := 'Space mark   Enter ok   Esc cancel';
       End;
     Total := 0;
     If Length(Columns) > 0 Then
@@ -292,14 +454,15 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
     TextW := W - 6 - MarkW;
     If HLeft > Total - TextW Then HLeft := Total - TextW;
     If HLeft < 0 Then HLeft := 0;
-    Vis := IMax(IMin(IMax(Count, 1), S.Rows - 7 - Hdr), 1);
-    H := Vis + 5 + Hdr;
+    Vis := IMax(IMin(IMax(Count, 1), S.Rows - 7 - Hdr - FRow), 1);        {from Count, not the lines shown: the window does not change size while one types}
+    H := Vis + 5 + Hdr + FRow;
     X := (S.Cols - W) Div 2;
     Y := (S.Rows - H) Div 2;
-    Y0 := Y + 1 + Hdr;                                       {the row of the first item}
-    If Sel < Top Then Top := Sel;
-    If Sel >= Top + Vis Then Top := Sel - Vis + 1;
-    If Top > Count - Vis Then Top := Count - Vis;
+    YH := Y + 1 + FRow;                                      {the row of the captions}
+    Y0 := YH + Hdr;                                          {the row of the first item}
+    If VS < Top Then Top := VS;
+    If VS >= Top + Vis Then Top := VS - Vis + 1;
+    If Top > VN - Vis Then Top := VN - Vis;
     If Top < 0 Then Top := 0;
     Ui.Box(X, Y, W, H, Title);
     If Hdr > 0 Then
@@ -316,18 +479,26 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
         Else
           Line := Line + PadAlign(Columns[C].Caption, ColW[C], Columns[C].Align);
         End;
-      TuiFillLook(S, X + 2, Y + 1, W - 4, Theme.Title);
-      TuiPutLook(S, X + 3 + MarkW, Y + 1, Slice(Line, HLeft, TextW), Theme.Title);
+      TuiFillLook(S, X + 2, YH, W - 4, Theme.Title);
+      TuiPutLook(S, X + 3 + MarkW, YH, Slice(Line, HLeft, TextW), Theme.Title);
       For I := 2 To W - 3 Do
-        S.Next.Put(X + I, Y + 2, $2500, Theme.Frame.Fg, Theme.Frame.Bg, Theme.Frame.Fl);
+        S.Next.Put(X + I, YH + 1, $2500, Theme.Frame.Fg, Theme.Frame.Bg, Theme.Frame.Fl);
+      End;
+    If FRow > 0 Then
+      Begin
+      TuiFillLook(S, X + 2, Y + 1, W - 4, Theme.FieldFocus);
+      TuiPutLook(S, X + 3, Y + 1, TuiTextTail('> ' + FilterText, W - 7), Theme.FieldFocus);
       End;
     If Count = 0 Then
-      TuiPutLook(S, X + 3, Y0 + 1, '(none)', Theme.Disabled);
+      TuiPutLook(S, X + 3, Y0 + 1, '(none)', Theme.Disabled)
+    Else If VN = 0 Then
+      TuiPutLook(S, X + 3, Y0, 'no match', Theme.Disabled);
     For I := 0 To Vis - 1 Do
       Begin
-      Q := Top + I;
-      If Q >= Count Then Break;
-      If Q = Sel Then L := Theme.Selected Else L := Theme.Normal;
+      V := Top + I;
+      If V >= VN Then Break;
+      Q := RealOf(V);
+      If V = VS Then L := Theme.Selected Else L := Theme.Normal;
       TuiFillLook(S, X + 2, Y0 + I, W - 4, L);
       If Mode = lmMark Then
         Begin
@@ -350,10 +521,10 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
       Else
         TuiPutLook(S, X + 3 + MarkW, Y0 + I, TuiTextCut(ItemText(Q), TextW), L);
       End;
-    If Count > Vis Then                                       {the scroll bar: a thumb in the right border column}
+    If VN > Vis Then                                       {the scroll bar: a thumb in the right border column}
       Begin
-      ThumbA := Top * Vis Div Count;
-      ThumbB := (Top + Vis) * Vis Div Count;
+      ThumbA := Top * Vis Div VN;
+      ThumbB := (Top + Vis) * Vis Div VN;
       If ThumbB <= ThumbA Then ThumbB := ThumbA + 1;
       For I := 0 To Vis - 1 Do
         If (I >= ThumbA) And (I < ThumbB) Then
@@ -362,10 +533,37 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
           S.Next.Put(X + W - 2, Y0 + I, $2591, Theme.Frame.Fg, Theme.Frame.Bg, Theme.Frame.Fl);
       End;
     TuiPutLook(S, X + 3, Y + H - 3, TuiTextCut(F, W - 6), Theme.Hint);
-    S.SetCursor(0, 0, False);
+    If FRow > 0 Then
+      S.SetCursor(X + 3 + IMin(TuiTextWidth('> ' + FilterText), W - 7), Y + 1, True)
+    Else
+      S.SetCursor(0, 0, False);
     S.Flush;
     If Not Ui.GetKey(K) Then
       Break;
+    If Filter And (K.Kind = kkKey) And (K.Code = kBack) And (K.Mods = 0) Then
+      Begin
+      If FilterText <> '' Then
+        Begin
+        Q := Length(FilterText);
+        While (Q > 1) And (Ord(FilterText[Q]) And $C0 = $80) Do
+          Dec(Q);
+        SetLength(FilterText, Q - 1);
+        Narrowed;
+        End;
+      Continue;
+      End;
+    If Filter And (K.Kind = kkKey) And (K.Code = kEsc) And (FilterText <> '') Then
+      Begin
+      FilterText := '';
+      Narrowed;
+      Continue;
+      End;
+    If Filter And (K.Kind = kkChar) And (K.Mods = kmCtrl) And (K.Ch = Ord('u')) Then
+      Begin
+      FilterText := '';
+      Narrowed;
+      Continue;
+      End;
     If Assigned(OnKey) And (K.Kind = kkKey) And (K.Code <> kEsc) And (K.Code <> kEnter) And (K.Code <> kUp) And (K.Code <> kDown) And
        (K.Code <> kPgUp) And (K.Code <> kPgDn) And (K.Code <> kHome) And (K.Code <> kEnd) And (K.Code <> kTab) Then
       If OnKey(Sel, K) Then
@@ -381,25 +579,33 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
             Begin Run := True; Done := True; End
           Else
             Activate;
-        kUp: If Sel > 0 Then Dec(Sel);
-        kDown: If Sel < Count - 1 Then Inc(Sel);
-        kHome: Sel := 0;
-        kEnd: Sel := IMax(Count - 1, 0);
+        kUp: Move(VS - 1);
+        kDown: Move(VS + 1);
+        kHome: Move(0);
+        kEnd: Move(VN - 1);
         kLeft: If HLeft > 0 Then HLeft := IMax(HLeft - 8, 0);
         kRight: If (Hdr > 0) And (HLeft < Total - TextW) Then HLeft := IMin(HLeft + 8, Total - TextW);
-        kPgUp: Sel := IMax(Sel - (Vis - 1), 0);
-        kPgDn: Sel := IMax(IMin(Sel + (Vis - 1), Count - 1), 0);
+        kPgUp: Move(VS - (Vis - 1));
+        kPgDn: Move(VS + (Vis - 1));
         kTab:
-          If Assigned(OnNav) And (Count > 0) Then
+          If Assigned(OnNav) And (VN > 0) Then
             Begin
             T := OnNav(Sel, K.Mods And kmShift = 0);
-            If (T >= 0) And (T < Count) Then Sel := T;
+            If (T >= 0) And (T < Count) And (PosOf(T) >= 0) Then Sel := T;
             End;
       End
     Else If K.Kind = kkChar Then
       Begin
       If (K.Mods = 0) And (K.Ch = 32) And (Mode = lmMark) And (Count > 0) Then
         Marked[Sel] := Not Marked[Sel]
+      Else If Filter And (K.Mods And (kmCtrl Or kmAlt) = 0) And (K.Ch >= 32) Then
+        Begin
+        If (K.Ch <> 32) Or ((FilterText <> '') And (FilterText[Length(FilterText)] <> ' ')) Then
+          Begin
+          FilterText := FilterText + TuiEncode(K.Ch);
+          Narrowed;
+          End;
+        End
       Else If (K.Mods And (kmCtrl Or kmAlt) = 0) And (K.Ch > 32) And (Count > 0) Then
         Begin
         Now := GetTickCount64;
@@ -418,10 +624,10 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
     Else If K.Kind = kkMouse Then
       Begin
       If K.Act = maWheelUp Then
-        Sel := IMax(Sel - 3, 0)
+        Move(VS - 3)
       Else If K.Act = maWheelDown Then
-        Sel := IMax(IMin(Sel + 3, Count - 1), 0)
-      Else If (K.Act = maDown) And (Hdr > 0) And (K.MY = Y + 1) And (K.MX >= X + 3 + MarkW) And (K.MX < X + 3 + MarkW + TextW) Then
+        Move(VS + 3)
+      Else If (K.Act = maDown) And (Hdr > 0) And (K.MY = YH) And (K.MX >= X + 3 + MarkW) And (K.MX < X + 3 + MarkW + TextW) Then
         Begin                                                {a click on a caption}
         V := K.MX - (X + 3 + MarkW) + HLeft;
         For C := 0 To High(Columns) Do
@@ -435,9 +641,9 @@ Function TTuiList.Run(Ui: TTuiUi): Boolean;
           If V < 0 Then Break;
           End;
         End
-      Else If (K.Act = maDown) And (K.MX > X) And (K.MX < X + W - 1) And (K.MY >= Y0) And (K.MY < Y0 + Vis) And (Top + K.MY - Y0 < Count) Then
+      Else If (K.Act = maDown) And (K.MX > X) And (K.MX < X + W - 1) And (K.MY >= Y0) And (K.MY < Y0 + Vis) And (Top + K.MY - Y0 < VN) Then
         Begin
-        Sel := Top + K.MY - Y0;
+        Move(Top + K.MY - Y0);
         If Mode = lmMark Then
           Begin
           If K.Clicks < 2 Then Marked[Sel] := Not Marked[Sel];       {a double click is two clicks: it marks once}

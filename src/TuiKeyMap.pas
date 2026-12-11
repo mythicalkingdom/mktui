@@ -154,6 +154,26 @@ Function TuiParseKey(Const S: String; Var K: TTuiKey): Boolean;
     Begin
     U := Fold(U);
     M := M And (kmCtrl Or kmAlt);                    {Shift is not told apart on a character}
+    If M And kmCtrl <> 0 Then
+      Begin                                          {a terminal sends these control keys as the same byte: Ctrl+M is Enter ...}
+      K.Kind := kkKey;
+      K.Mods := M And Not kmCtrl;
+      Case U Of
+        Ord('i'): K.Code := kTab;
+        Ord('m'), Ord('j'): K.Code := kEnter;
+        Ord('h'): K.Code := kBack;
+        Ord('['): K.Code := kEsc;
+      Else
+        K.Kind := kkChar;
+        K.Mods := M;
+        If U = Ord('@') Then U := 32;                {... and Ctrl+@ is Ctrl+Space}
+      End;
+      If K.Kind = kkKey Then
+        Begin
+        TuiParseKey := True;
+        Exit;
+        End;
+      End;
     End
   Else If M And kmShift <> 0 Then
     Begin

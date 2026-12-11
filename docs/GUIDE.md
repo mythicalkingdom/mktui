@@ -477,6 +477,7 @@ For more, create a **`TTuiList`** yourself and set its fields before `Run`:
 | `OnKey` | `Function(Index: Integer; Const K: TTuiKey): Boolean Of Object`: called for the keys the list does not use (Ins, Del, F-keys). Return `True` when you handled it; the list is drawn again, and **`Count` may have changed** (add or delete a record) |
 | `OnNav` | `Function(Index: Integer; Forward: Boolean): Integer Of Object`: Tab / Shift-Tab: the item to go to |
 | `Columns`, `GetCell`, `KeyCol`, `SortCol`, `SortDesc`, `OnHeader` | a table, see below |
+| `Filter`, `FilterText`, `GetFilterText` | type to filter, see below |
 | `Marked` | `lmMark`: one flag per item |
 
 ```pascal
@@ -487,6 +488,30 @@ L.Footer := 'Enter edit   Ins add   Del delete';
 L.Run(Ui);
 L.Free;
 ```
+
+#### Type to filter
+
+Set `Filter := True` and the list becomes a finder (a command list, a long set of names): the first line of the window is a filter line, typed characters go into it
+instead of jumping (type-ahead is off), and only the items that **contain every word** of the text are listed, whatever their case.
+
+```pascal
+L := TTuiList.Create('Commands', lmRun, CommandCount, @CommandName);
+L.Filter := True;
+L.GetFilterText := @CommandSearch;     { optional: what is searched; CommandName's own text if nil; a table row: all its cells }
+L.OnActivate := @RunCommand;           { gets the REAL item number, not the line in the filtered view }
+L.Width := 60;                         { the width is measured on the first 100 items: give one for a list with longer ones later }
+L.Run(Ui);
+```
+
+* **Numbers are real.** `Sel`, `OnActivate`, `OnKey`, `OnNav`, `Marked[]` and the answer of `TuiPickList` use the item's number in your list, never its line. `Count` is yours and does not change.
+* **Keys:** letters, digits, Space (between words) add to the text; **Backspace** takes the last character off (a whole UTF-8 character); **Ctrl-U** clears the line;
+  **Esc clears the filter first, and closes the list when the line is already empty**. Up, Down, PgUp, PgDn, Home, End, the wheel, clicks and double clicks work on the lines shown,
+  Enter chooses (or runs) the item under the bar. In a list of marks (`lmMark`) Space marks, so there it cannot separate words.
+* **Nothing matches:** the list says "no match" and Enter does nothing; Esc clears the line.
+* The bar stays on its item when the text changes, if the item is still shown; the window keeps its size while one types (it is made from `Count`).
+* Case is folded for ASCII, Latin-1 and Latin Extended-A, Greek and Cyrillic; other scripts match exactly.
+* Cost: `GetFilterText` (or the item text) is asked for **every item** when the text changes, and then only for the items still matching as it grows. Fine for hundreds or thousands; for a very long list prefer your own search.
+* `FilterText` can be set before `Run` to start filtered; it keeps the text typed when `Run` returns.
 
 #### A table: columns
 
@@ -662,6 +687,11 @@ Item := 'Save' + #9 + Keys.KeyText(cmSave);              { 'Ctrl+S' ; KeysText g
 | `RebindName(Name, Text)` | the same by name |
 | `Load(Lines)` | a user's key file as lines `name = Ctrl+S, F2` (`#` starts a comment); returns how many lines were **not** used (unknown name, bad or taken key). Read the file with `TuiConf` or your own code, call `Load` after your defaults |
 | `Remove(Id)`, `Count`, `Items` | the table itself (`Items[i].Key / Id / Name / Help`) for a help screen |
+
+Notes on what a terminal can tell: `Ctrl+I` is Tab, `Ctrl+M` and `Ctrl+J` are Enter, `Ctrl+H` is Backspace, `Ctrl+[` is Esc and `Ctrl+@` is `Ctrl+Space`: the parser
+and `TuiParseKey` treat each pair as the same key, so a binding written either way matches. `Ctrl+\`, `Ctrl+]`, `Ctrl+^`, `Ctrl+_`, `Alt+[` and `Alt+O` arrive as keys (they were dropped up to 0.0.4).
+`Ctrl+Enter`, `Ctrl+Tab` and `Ctrl+Backspace` are told apart only by terminals that send the CSI u form (kitty and others); mktui does not ask a terminal for it yet,
+so on most terminals they arrive as Enter, Tab and Backspace. Keypad keys come as the characters typed.
 
 A user's key file overriding the defaults is then: `Keys.Load(Lines)`; the menus built afterwards show the new keys because their text comes from `KeyText`.
 Keys that depend on the program's state (a block mode that has its own keys, text entry) stay in your code: look the table up only where it applies.

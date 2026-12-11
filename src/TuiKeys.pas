@@ -278,7 +278,16 @@ Function TTuiKeyParser.Next(Var K: TTuiKey; AtEnd: Boolean): Boolean;
       If I > Length(Buf) Then
         Begin
         If AtEnd Then
-          Delete(Buf, 1, Length(Buf));                {cut off: forget it}
+          Begin
+          If Length(Buf) = 2 Then
+            Begin                                     {ESC [ or ESC O and nothing more: Alt+[ or Alt+O}
+            K.Kind := kkChar;
+            K.Ch := Ord(Buf[2]);
+            K.Mods := kmAlt;
+            Next := True;
+            End;
+          Delete(Buf, 1, Length(Buf));                {otherwise cut off: forget it}
+          End;
         Exit;
         End;
       Fin := Buf[I];
@@ -393,6 +402,8 @@ Function TTuiKeyParser.Next(Var K: TTuiKey; AtEnd: Boolean): Boolean;
       Begin K.Kind := kkKey; K.Code := kTab; K.Mods := Mods; End
     Else If (Cp >= 1) And (Cp <= 26) Then
       Begin K.Kind := kkChar; K.Ch := Cp + 96; K.Mods := Mods Or kmCtrl; End
+    Else If (Cp >= 28) And (Cp <= 31) Then
+      Begin K.Kind := kkChar; K.Ch := Cp + 64; K.Mods := Mods Or kmCtrl; End      {Ctrl+\ ] ^ _ with Alt}
     Else
       Begin K.Kind := kkChar; K.Ch := Cp; K.Mods := Mods; End;
     Next := True;
@@ -409,7 +420,7 @@ Function TTuiKeyParser.Next(Var K: TTuiKey; AtEnd: Boolean): Boolean;
       K.Ch := B + 96;
       K.Mods := kmCtrl;
       End;
-    28..31: Begin Delete(Buf, 1, 1); Exit; End;
+    28..31: Begin K.Kind := kkChar; K.Ch := B + 64; K.Mods := kmCtrl; End;      {Ctrl+\ ] ^ _}
   Else
     Begin
     If Not TakeChar(1, I, Cp) Then

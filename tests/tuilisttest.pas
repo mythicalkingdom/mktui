@@ -21,6 +21,8 @@ type
     function OnKey(Index: Integer; const K: TTuiKey): Boolean;
     function Nav(Index: Integer; Forward: Boolean): Integer;
     function Cell(Row, Col: Integer): String;
+    function Tag(Index: Integer): String;
+    function Greek(Index: Integer): String;
     procedure Header(Col: Integer);
   end;
 
@@ -65,6 +67,16 @@ begin
     2: Cell := 'note ' + IntToStr(Row) + ' with a rather long text to make the table wide';
   else Cell := '';
   end;
+end;
+
+function THelper.Tag(Index: Integer): String;
+begin
+  Tag := Text(Index) + ' tag' + IntToStr(Index) + ' ^K' + Chr(Ord('A') + Index);
+end;
+
+function THelper.Greek(Index: Integer): String;
+begin
+  if Index = 0 then Greek := TuiEncode($C9) + 'clair' else Greek := TuiEncode($3A9) + 'mega ' + TuiEncode($41F) + TuiEncode($420) + TuiEncode($418) + TuiEncode($412) + TuiEncode($415) + TuiEncode($422);
 end;
 
 procedure THelper.Header(Col: Integer);
@@ -346,6 +358,155 @@ begin
   Ok := TuiChecks(Ui, 'Types', ['Mail', 'Files', 'News'], Fixed);
   Check('checks: Esc cancels', (not Ok) and Fixed[0]);
   Finish;
+
+  { ---------------------------------------------------------------- filter }
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  Start('ra' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  S := Screen;
+  Check('filter: "ra" leaves Bravo; Enter gives its real number (2)', Ok and (L.Sel = 2) and (L.FilterText = 'ra'), L.Sel);
+  Check('filter: the filter line, only the match, the hint', (RowOf('> ra') >= 0) and (RowOf('Bravo') >= 0) and (RowOf('Alpha') < 0) and (RowOf('Charlie') < 0) and (RowOf('Type to filter') >= 0), S);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  Start('a l' + KDown + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: two words: every one must match (Alpha, Charlie, Delta); Down goes to the second shown (Charlie = 3)', Ok and (L.Sel = 3), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  Start('ALPHA' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: case does not matter', Ok and (L.Sel = 0));
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  Start('zzz' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  S := Screen;
+  Check('filter: nothing matches: "no match", Enter does nothing', (not Ok) and (RowOf('no match') >= 0) and (RowOf('Alpha') < 0), S);
+  Finish;
+  L.FilterText := '';
+  Start('zzz' + Esc + KDown + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: Esc clears the filter first (the list stays), then Down and Enter choose the second item (1)', Ok and (L.Sel = 1) and (L.FilterText = ''), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  Start('br' + Esc + Esc, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: a second Esc closes the list', (not Ok) and (L.FilterText = ''));
+  Finish;
+  Start('br' + #8 + #8 + KDown + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: Backspace takes characters off (Sel stays on Bravo, Down goes to Charlie)', Ok and (L.Sel = 3) and (L.FilterText = ''), L.Sel);
+  Finish;
+  Start('bz' + #21 + KDown + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: Ctrl-U clears', Ok and (L.FilterText = ''), L.Sel);
+  Finish;
+  Start(TuiEncode($6F22) + #127 + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: a wide character is found, Backspace takes the whole character off', Ok and (L.FilterText = '') and (L.Sel = 4), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  L.GetFilterText := @H.Tag;
+  Start('tag3 ^kd' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: GetFilterText: text that is not shown can be searched (tag3, ^KD)', Ok and (L.Sel = 3), L.Sel);
+  S := Screen;
+  Check('filter: ... and only the text of GetText is shown', (RowOf('Charlie') >= 0) and (RowOf('Charlie tag') < 0), S);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 2, @H.Greek);
+  L.Filter := True;
+  Start(TuiEncode($3C9) + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: case of Greek (omega finds Omega)', Ok and (L.Sel = 1), L.Sel);
+  Finish;
+  L.FilterText := '';
+  Start(TuiEncode($43F) + TuiEncode($440) + TuiEncode($438) + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: case of Cyrillic', Ok and (L.Sel = 1), L.Sel);
+  Finish;
+  L.FilterText := '';
+  Start(TuiEncode($E9) + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: case of Latin-1 (e acute finds E acute)', Ok and (L.Sel = 0), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmRun, 5, @H.Text);
+  L.Filter := True;
+  L.OnActivate := @H.Edit;
+  H.Edited := -1;
+  Start('delta' + KEnter + Esc, 80, 24);
+  L.Run(Ui);
+  Check('filter run: the program gets the real number (4)', H.Edited = 4, H.Edited);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  H.Calls := 0;
+  Start('a', 80, 24);
+  L.Run(Ui);
+  Y := RowOf('Find');
+  Finish;
+  L.FilterText := '';
+  Start('zzz', 80, 24);
+  L.Run(Ui);
+  Check('filter: the window does not change size while one types (the title stays on its row)', RowOf('Find') = Y, RowOf('Find'));
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmPick, 5, @H.Text);
+  L.Filter := True;
+  L.FilterText := 'ta';
+  Start(KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: FilterText set before Run starts filtered (Beta = 1, Delta 4: the first shown is Beta)', Ok and (L.Sel = 1), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Find', lmMark, 5, @H.Text);
+  L.Filter := True;
+  Start('ra' + ' ' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter mark: Space still marks (the real item 2), the others stay off', Ok and L.Marked[2] and (not L.Marked[0]) and (not L.Marked[1]), L.Sel);
+  Finish;
+  L.Free;
+
+  L := TTuiList.Create('Big', lmPick, 3000, @H.Text);
+  L.Filter := True;
+  H.Calls := 0;
+  Start('item 2999' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  Check('filter: a long list: only the one item is left (2999)', Ok and (L.Sel = 2999), L.Sel);
+  Finish;
+  L.Free;
+
+  { a list without Filter is as it was: letters are type-ahead }
+  L := TTuiList.Create('Plain', lmPick, 5, @H.Text);
+  Start('c' + KEnter, 80, 24);
+  Ok := L.Run(Ui);
+  S := Screen;
+  Check('no filter: type-ahead as before, no filter line', Ok and (L.Sel = 3) and (RowOf('> ') < 0) and (RowOf('Alpha') >= 0), L.Sel);
+  Finish;
+  L.Free;
 
   { ---------------------------------------------------------------- a table }
   L := TTuiList.Create('Table', lmPick, 5, nil);
